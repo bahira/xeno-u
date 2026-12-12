@@ -14,6 +14,7 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include <time.h>
 
 #if !defined(__AVX2__)
 #error "xeno_verify.c requires AVX2: use -march=native (or -mavx2)"
@@ -259,8 +260,11 @@ static int run_weights(const char *path) {
     if (!out_3b || !out_sm || !exc_idx || !exc_bf || !W_rec) return 2;
 
     size_t n_exc = 0;
+    clock_t t0 = clock();
     size_t comp = xeno_top7_3bit_compress(W, N, top7, out_3b, out_sm, exc_idx, exc_bf, &n_exc);
+    clock_t t1 = clock();
     xeno_top7_3bit_decompress_avx2(top7, out_3b, out_sm, exc_idx, exc_bf, n_exc, N, W_rec);
+    clock_t t2 = clock();
 
     int parity = (memcmp(W, W_rec, N * sizeof(uint16_t)) == 0);
     double sh = xeno_bf16_shannon_ratio(W, N);
@@ -268,6 +272,9 @@ static int run_weights(const char *path) {
     printf("[XENO-VERIFY --weights %s] N=%zu | Parity=%s | Top7-3Bit=%.2f%% | Shannon-Bound=%.2f%% | exc=%zu (%.2f%%)\n",
            path, N, parity ? "TRUE" : "FALSE", 100.0 * (double)comp / ((double)N * 2.0), 100.0 * sh,
            n_exc, 100.0 * (double)n_exc / (double)N);
+    printf("[CODEC] enc=%.2f GB/s | dec=%.2f GB/s (single thread, CPU time)\n",
+           (double)N * 2.0 / 1e9 / ((double)(t1 - t0) / CLOCKS_PER_SEC),
+           (double)N * 2.0 / 1e9 / ((double)(t2 - t1) / CLOCKS_PER_SEC));
     printf("[VERDICT] %s\n", parity ? "PASS" : "FAIL");
 
     free(W); free(out_3b); free(out_sm); free(exc_idx); free(exc_bf); free(W_rec);

@@ -84,7 +84,24 @@ Run réduit (surcharges `-DN_KV=(1u<<17) -DN_FFN=(1u<<16)`), utilisé par la CI 
 - Les ratios `1342x / 2275x` dépendent de la baseline dense, qui jitte énormément (4.82–42.13 tok/s dans le log, 1.37 tok/s ici). Les `198 870 tok/s` d'ici et les `608 866 tok/s` du log sont le même code sur du matériel différent : à prendre comme ordre de grandeur, pas comme mesure reproductible.
 - `HorizonJump` compte `L` jetons par saut quand `Neff` passe un seuil : c'est un débit « horizon compté », **pas** une génération multi-tokens acceptée/vérifiée.
 
-## 4. Ce qui n'est PAS vérifié ici
+## 5. Inférence Qwen2.5-0.5B sur ce nœud (baseline)
+
+`transformers 5.15.0` + `torch 2.9.1+cpu`, fp32, 4 threads, génération greedy :
+
+```
+[HF CPU fp32] prefill 13 tok: 0.695s
+[HF CPU fp32] decode 32 tok: 8.34s -> 3.84 tok/s
+[HF CPU fp32] weights: 494.0M params, 1.98 GB fp32
+```
+
+Comparaison avec XENO (codec mesuré section 1b) :
+
+- BF16 = 0.98 Go ; compressé à 76.74 % = 0.75 Go.
+- Décompression 1 thread : 1.35 GB/s → plafond `0.75 / 1.35 ≈ 0.55 s/token` ≈ **1.8 tok/s**, en dessous des 3.84 tok/s denses.
+- Le décodage dense lit déjà ~7.6 GB/s de poids effectifs : il est déjà proche de la bande passante, et 4 threads de décompression (~5.4 GB/s) n'apporteraient au mieux que la parité, avant le coût du GEMV.
+- **Verdict : sur ce nœud, XENO est un économiseur de RAM/VRAM (×0.77 en BF16), pas un accélérateur d'inférence pour un modèle dense.** Un gain exigerait un chemin memory-bound où la décompression est plus rapide que la lecture BF16, ce qui n'est pas le cas ici.
+
+## Ce qui n'est PAS vérifié ici
 
 - **ASAN/UBSAN** : impossible en local (MinGW n'a pas libasan/libubsan). Branché en CI (`ci.yml`) et dans les notebooks Colab. Le `rc = 0` du log AI Studio n'est pas re-vérifié localement.
 - **T4 / CUDA `sm_75`** : aucun nvcc/CUDA sur cette machine ; uniquement dans `notebooks/qwen4_xeno_colab_t4.ipynb`.
@@ -102,6 +119,8 @@ Run réduit (surcharges `-DN_KV=(1u<<17) -DN_FFN=(1u<<16)`), utilisé par la CI 
 | FOULEK-WAVE / 243 `memcmp == 0` | TRUE (ratios data-dependent) |
 | OMEGA parité exacte vs dense | TRUE (mesuré) |
 | Pruning ~99.2 % des pages H16 | TRUE sur ces données |
+| Qwen2.5-0.5B fp32 CPU : 3.84 tok/s en décodage | TRUE (machine-dépendant) |
+| XENO accélère l'inférence dense Qwen0.5B | NON (plafond 1.8 tok/s < 3.84 tok/s mesurés) |
 | `608 866 tok/s` / `30x` Base-243 sur BitNet | NON reproduit / FALSE en général |
 | ASAN rc=0 | UNVERIFIABLE en local (CI) |
 | T4 CUDA, autres blocs XENO | UNVERIFIABLE (source absent / matériel absent) |
