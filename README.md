@@ -12,6 +12,8 @@ Expériences XENO en C99 : pruning exact par bornes spectrales et BVH hiérarchi
 | `xeno_foulek.c` | Suite de compression FOULEK v10 sur 4M éléments (8 MiB BF16) : audit contextuel H(E,M), ondelette φ16 + delta-zigzag + zéro-skip (sans perte), ternaire Base-243 (5 trits/octet, blocs zéro 64), rotation Hadamard FWHT-64 avant quantification 2 bits. |
 | `xeno_omega.c` | Moteur XENO-OMEGA : filtrage certifié Parseval-16D (1 × `vpmaddwd`), Shared-BVH Batch-16, FFN ReLU exact, Horizon-Jump L=64 sur données non triées. Parité contre la baseline dense AVX2 (sortie 0 seulement si `attn_err < 1e-4` et `ffn_err < 1e-4`). Tailles surchargeables (`-DN_KV=...`, `-DN_FFN=...`). |
 
+Registre des preuves vérifiées (sorties exactes, commandes, limites) : [`docs/VERIFIED.md`](docs/VERIFIED.md).
+
 ## Build
 
 Requires AVX2+FMA (`-march=native`) and OpenMP. Without OpenMP the code still compiles (serial fallback), but GCC warns on `omp` pragmas under `-Wall`.

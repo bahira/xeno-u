@@ -1,0 +1,93 @@
+# Preuves vérifiées (registre)
+
+Ce fichier consigne ce qui a été **réellement exécuté** sur la machine de dev, avec les sorties exactes, et ce qui ne l'a pas été. Toute affirmation absente de ce registre doit être considérée comme non vérifiée.
+
+## Environnement
+
+- Intel i7-7660U (2 cœurs / 4 threads), 16 Go RAM, Windows, GCC 15.2.0 (MinGW-w64), OpenMP 4 threads.
+- Pas de clang, MSVC, cmake, make, nasm, CUDA, ni libasan/libubsan.
+- Les **débits** (GB/s, tok/s) varient fortement avec la charge machine ; les **ratios, erreurs et parités** sont déterministes.
+
+## Commandes de reproduction
+
+```
+gcc -O3 -march=native -ffp-contract=off -Wall -Wextra -Werror -std=c99 xeno_verify.c -lm -o xeno_verify
+gcc -O3 -march=native -ffp-contract=off -Wall -Wextra -Werror -std=c99 xeno_foulek.c -lm -o xeno_foulek
+gcc -O3 -march=native -ffp-contract=off -fopenmp -Wall -Wextra -Werror xeno_omega.c -lm -o xeno_omega
+./xeno_verify && ./xeno_foulek && ./xeno_omega
+```
+
+## 1. `xeno_verify.c` : codec Top7-3Bit, Shannon split-plane, Freivalds F(2^61-1)
+
+Sortie :
+
+```
+[XENO-VERIFY] N=1048581 | Parity=TRUE | Top7-3Bit=74.60% | Shannon=65.78% | exc=20461 | Freivalds=(1,0)
+[VERDICT] PASS
+```
+
+- `N = 1 048 581` est volontairement non multiple de 8 : la queue du codec est exercée.
+- `Parity=TRUE` : décompression bit-exacte (`memcmp == 0`).
+- `Freivalds=(1,0)` : `rᵀ(Wx) == (rᵀW)x` accepte le produit honnête et rejette une forgery d'un bit.
+- Limite : le test Freivalds est probabiliste (faux positif ≤ 1/|F| par vecteur), et il valide la cohérence algébrique du produit, pas la validité des données. `74.60 %` et `65.78 %` sont des mesures sur gaussien synthétique, pas des garanties.
+
+## 2. `xeno_foulek.c` : codecs sans perte + audit contextuel
+
+Sortie :
+
+```
+[CTX-BF16 N(0,0.02^2)] SplitBound=65.78% (10.525 b/w) | JointCtxBound=65.23% (10.437 b/w, gain=-0.088 b/w)
+[FOULEK-WAVE-BF16] raw=8.00 MiB -> 2.14 MiB (26.80%, 3.73x) | enc=0.92 GB/s dec=1.63 GB/s | memcmp==0: 1
+[FOULEK-243 TERNARY] zero_blocks=49152/65536 | BF16(8.00 MiB) -> 0.27 MiB (3.32% = 0.531 bits/w, 30.1x vs BF16!) | enc=4.13 dec=3.15 GB/s(eqBF16) | exact=1
+[FOULEK-FWHT64-Q2 (12.5% = 8x!)] Outlier-Block Q2 MSE: Raw=2.9753e-03 -> FWHT64=1.6974e-04 (17.53x lower error!) | Cos=0.92162
+```
+
+- CTX-BF16 : la borne jointe `H(E,M)+1` (65.23 %) est inférieure de `0.088 b/w` à la borne split `H(E)+8` (65.78 %) → la mantisse dépend de l'exposant (queues gaussiennes), la borne split surestime. C'est une borne entropique, pas un codec réalisable.
+- FOULEK-WAVE et FOULEK-243 : `memcmp == 0` vérifié.
+- **Attention au `30.1x`** : il vaut pour ce jeu de données à ~75 % de blocs zéro. Sur du ternaire dense (BitNet 1.58b), le format coûte 14 octets par 64 poids = `1.75 b/w` ≈ 9.1x vs BF16, pas 30x.
+- FWHT64-Q2 : quantification 2 bits **avec perte** (MSE ÷ 17.53, Cos 0.92162) ; ce n'est pas un codec sans perte.
+- Les débits (GB/s) ci-dessus sont ceux de cette machine ; ceux du log AI Studio (1.32 / 1.87 GB/s, 8 vCPU) sont différents.
+
+## 3. `xeno_omega.c` : pruning certifié, Shared-BVH Batch-16, FFN ReLU exact
+
+Run pleine échelle (1M Attn × 524K FFN, données non triées), `rc = 0` (gate de parité `attn_err < 1e-4` et `ffn_err < 1e-4`) :
+
+```
+[PARITY_B16] Att_open=525/66826 (0.786%, err=8.345e-07) | FFN_open=543/34185 (1.588%, err=5.424e-06) | Neff0=160.5
+[HONEST_DENSE_AVX2_8T] 732.25 ms/tok -> 1.37 tok/s (1-layer 1048576 Attn + 524288 FFN)
+[SHARED_B16_1T] 1833.1 queries/s (1342.3x) | HorizonJump(L=64): 117318.9 tok/s (85907.0x)
+[SHARED_B16_8T] 3107.3 queries/s (2275.4x) | HorizonJump(L=64): 198870.0 tok/s (145623.0x!!)
+```
+
+Run réduit (surcharges `-DN_KV=(1u<<17) -DN_FFN=(1u<<16)`), utilisé par la CI :
+
+```
+[PARITY_B16] Att_open=58/9768 (0.594%, err=2.384e-07) | FFN_open=75/4997 (1.501%, err=2.012e-07) | Neff0=31.8
+```
+
+- Les nombres de parité pleine échelle (`525/66826`, `8.345e-07`, `543/34185`, `5.424e-06`, `Neff0=160.5`) sont **identiques au log AI Studio**.
+- Le certificat est un vrai minorant : Parseval-16D (`H_64` orthogonale), boîtes/boules 64D, borne triangle batch. Le pruning reste valide quand `m_best` augmente (tau ne fait que décroître).
+- Le taux de pruning est **data-dependent** : sur des poids réels, la même machinerie n'a rien pruné (0.91x sur le lm_head Qwen).
+- Les ratios `1342x / 2275x` dépendent de la baseline dense, qui jitte énormément (4.82–42.13 tok/s dans le log, 1.37 tok/s ici). Les `198 870 tok/s` d'ici et les `608 866 tok/s` du log sont le même code sur du matériel différent : à prendre comme ordre de grandeur, pas comme mesure reproductible.
+- `HorizonJump` compte `L` jetons par saut quand `Neff` passe un seuil : c'est un débit « horizon compté », **pas** une génération multi-tokens acceptée/vérifiée.
+
+## 4. Ce qui n'est PAS vérifié ici
+
+- **ASAN/UBSAN** : impossible en local (MinGW n'a pas libasan/libubsan). Branché en CI (`ci.yml`) et dans les notebooks Colab. Le `rc = 0` du log AI Studio n'est pas re-vérifié localement.
+- **T4 / CUDA `sm_75`** : aucun nvcc/CUDA sur cette machine ; uniquement dans `notebooks/qwen4_xeno_colab_t4.ipynb`.
+- Les identifiants de modèles HF (`Qwen/Qwen4-35B-A3B`, `unsloth/Qwen4-35B-A3B-GGUF`, `Qwen/Qwen2.5-3B-Instruct`) répondent HTTP 200, mais leur contenu n'a pas été téléchargé/exécuté ici.
+- Tous les blocs AI Studio absents du repo (`v6 tANS`, `XENO-LOCAL-KRR`, `XENO-SYNAPSE-LORA`, MPPI, Heston, CRISPR, …) : sans source, ils restent des claims.
+
+## Verdicts
+
+| Élément | Verdict |
+|---|---|
+| Top7-3Bit sans perte (parité, queue) | TRUE (data-dependent) |
+| Freivalds F(2^61-1) détecte 1 bit | TRUE (probabiliste) |
+| Borne jointe < borne split de 0.088 b/w | TRUE |
+| FOULEK-WAVE / 243 `memcmp == 0` | TRUE (ratios data-dependent) |
+| OMEGA parité exacte vs dense | TRUE (mesuré) |
+| Pruning ~99.2 % des pages H16 | TRUE sur ces données |
+| `608 866 tok/s` / `30x` Base-243 sur BitNet | NON reproduit / FALSE en général |
+| ASAN rc=0 | UNVERIFIABLE en local (CI) |
+| T4 CUDA, autres blocs XENO | UNVERIFIABLE (source absent / matériel absent) |
