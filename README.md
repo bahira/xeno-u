@@ -20,7 +20,7 @@ gcc -O3 -march=native -ffp-contract=off -fopenmp -Wall -Wextra -Werror -std=c99 
 
 Tested with GCC 15.2.0 (MinGW-w64) and OpenMP 4 threads on an **Intel i7-7660U** (2 cores / 4 threads, 16 GB RAM). CI builds with gcc and clang on ubuntu-latest (`.github/workflows/ci.yml`).
 
-Colab T4 notebook: `notebooks/xeno_u_colab_t4.ipynb` (strict builds, ASAN/UBSAN, benchmarks, real weights, GPU baseline).
+Colab T4 notebooks: `notebooks/xeno_u_colab_t4.ipynb` (strict builds, ASAN/UBSAN, benchmarks, real weights, GPU baseline) and `notebooks/qwen4_xeno_colab_t4.ipynb` (XENO verifier lib + XPv4 CUDA `sm_75`, XENO audit on Qwen4 weights, quantized llama.cpp run, BF16 vs NF4 VRAM duel).
 
 ## Résultats mesurés (vérifiés localement)
 
