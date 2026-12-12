@@ -1,31 +1,33 @@
-# Goal: finish milestones & issues + Colab T4 notebook
+# GOAL: "do all of them"
 
-Objective: close out the 12 open issues and 3 milestones on bahira/xeno-u (done, or
-genuinely blocked with evidence), and deliver a complete, runnable Colab T4 notebook
-that builds, tests and benchmarks both kernels.
+Objective: close the five next steps agreed for xeno-u: (1) the llama.cpp Q4 baseline on
+Qwen2.5-0.5B, (2) a one-command demo that regenerates the evidence instead of hand-copied
+numbers, (3) a short `docs/RESULTS.md` paper, (4) an honest probe of whether OMEGA pruning
+can win on real weights, (5) an explicit ledger of what is blocked (missing sources, T4/CUDA).
+
+Ground rules: no unverified number gets published; benchmarks run sequentially (2 cores,
+load-sensitive); everything lands in `docs/goal/` before it lands in the README.
 
 ## Milestones
 
-| # | Milestone | Done criterion | Quick win |
+| # | Milestone | Done when | Type |
 |---|---|---|---|
-| M1 | Repo hygiene | LICENSE (#9) + GitHub Actions CI gcc/clang (#8) + CPU recorded in README (#6 partial) | yes |
-| M2 | Code hardening | Portability guards (#12), edge-case cases (#3), Dinkelbach chunk invariants, `-Werror` green | yes |
-| M3 | Real weights | `--weights file.bin V D` mode in `xeno_spectral_lmhead.c`, run on Qwen2.5-0.5B lm_head (#5) | no |
-| M4 | Colab notebook | `notebooks/xeno_u_colab_t4.ipynb`: env check, gcc+clang build, ASAN/UBSAN (#1), both benchmarks, real weights, T4 GPU dense baseline | no |
-| M5 | Close-out | Commit+push, comment/close all issues, close milestones (#2 #4 #7 #10 #11) | no |
-| M6 | Report | Final table with verified facts and residual risks | yes |
+| M1 | llama.cpp Q4 baseline | `llama-cli` tok/s on `qwen2.5-0.5b-instruct-q4_k_m.gguf` measured, recorded in `docs/VERIFIED.md` §5 + README table | quick win |
+| M2 | One-command demo | `demo.ps1` builds every binary and writes fresh logs to `docs/goal/run-output/`; a human can rerun it | quick win |
+| M3 | `docs/RESULTS.md` | Short paper: method, bounds, protocol, verified results, limits; every number traced to the ledger | paper |
+| M4 | Real-weights OMEGA probe | Experiments on the real Qwen lm_head recorded with exact numbers and a verdict: a config that wins, or proof that none does on this node | research |
+| M5 | Blocked ledger | `docs/VERIFIED.md` + PLAN list exactly what cannot be done here (CUDA T4, unsourced AI Studio blocks) and what would unblock each | housekeeping |
 
-## Decisions
-- #1 ASAN: impossible on this MinGW (no libasan/libubsan) -> executed in the notebook (Linux gcc).
-- #7 152K clustered: dense batch-16 wins -> investigate once, then document as a regime limit.
-- #10 visibility: stays PRIVATE until Bahira confirms.
-- #12: OpenMP gets a serial fallback; AVX2 gets an explicit `#error` (a full scalar path is out of scope).
-- #5: 500 MB weight download is done in the notebook (or locally if bandwidth allows).
+## Ledger
 
-## Log
-- M1 done: LICENSE (MIT), CI workflow (gcc+clang, -Werror, ASAN job), CPU recorded in README.
-- M2 done: portability guards, edge-case cases (V=257, V=1), Dinkelbach invariants, -Werror green.
-- M3 done with a negative result: real Qwen2.5-0.5B lm_head (151936x896) -> exact (0/16 misses) but eval=61.7%, 0.91x (no speedup).
-- M4 done: notebooks/xeno_u_colab_t4.ipynb (18 cells: env, clone, gcc, clang, ASAN x2, benchmarks, real weights, T4 GPU baseline).
-- M5: issues closed with evidence, milestones closed.
-- M6: final report delivered.
+- [ ] M1 (issue #13)
+- [ ] M2 (issue #14)
+- [ ] M3 (issue #15)
+- [ ] M4 (issue #16)
+- [ ] M5 (issue #17)
+
+## Notes
+
+- Swarm is limited on this task: the machine has 2 cores / 4 threads and every benchmark
+  is load-sensitive, so parallel benchmark runs would corrupt each other's numbers.
+  Independent *non-timing* work (drafting, cross-checking files) can still be delegated.

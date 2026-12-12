@@ -49,9 +49,15 @@ static double omp_get_wtime(void) { return (double)clock() / (double)CLOCKS_PER_
 #define VH_PAGE 256u
 #define VH_BPG (VH_PAGE / VH_BLOCK)
 #define VH_MACRO_PGS 16u
+#ifndef R_SUB
 #define R_SUB 32u
+#endif
+#ifndef VH_ETA
 #define VH_ETA 1.0002
+#endif
+#ifndef VH_EPS
 #define VH_EPS 1e-4
+#endif
 #define VH_NEG_INF (-3.402823466e+38f)
 
 static double now_ms(void) {
