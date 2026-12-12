@@ -14,6 +14,8 @@ Expériences XENO en C99 : pruning exact par bornes spectrales et BVH hiérarchi
 
 Registre des preuves vérifiées (sorties exactes, commandes, limites) : [`docs/VERIFIED.md`](docs/VERIFIED.md).
 
+`xeno_omega_complete.c` : build consolidé mono-fichier (FOULEK v10 + algèbre exacte + moteur OMEGA), avec modes `--quick` (CI/ASAN) et FULL.
+
 ## Build
 
 Requires AVX2+FMA (`-march=native`) and OpenMP. Without OpenMP the code still compiles (serial fallback), but GCC warns on `omp` pragmas under `-Wall`.

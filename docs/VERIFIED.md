@@ -101,7 +101,35 @@ Comparaison avec XENO (codec mesuré section 1b) :
 - Le décodage dense lit déjà ~7.6 GB/s de poids effectifs : il est déjà proche de la bande passante, et 4 threads de décompression (~5.4 GB/s) n'apporteraient au mieux que la parité, avant le coût du GEMV.
 - **Verdict : sur ce nœud, XENO est un économiseur de RAM/VRAM (×0.77 en BF16), pas un accélérateur d'inférence pour un modèle dense.** Un gain exigerait un chemin memory-bound où la décompression est plus rapide que la lecture BF16, ce qui n'est pas le cas ici.
 
-## Ce qui n'est PAS vérifié ici
+## 6. `xeno_omega_complete.c` (build consolidé, `--quick` et FULL)
+
+Compilé `-std=c11 -Wall -Wextra -Werror` avec GCC 15.2.0. Portabilité : `a32_alloc` utilise `malloc` sous MinGW (`aligned_alloc` absent, toutes les charges AVX2 sont non alignées) ; les `if` en cascade du source d'origine ont été séparés pour `-Werror`.
+
+`--quick` (N_KV = N_FFN = 131072, CI/ASAN) :
+
+```
+[FOULEK] CtxBF16: Split=65.78% Joint=65.19% | Top7=74.59% (exact=1) | Wave=26.77% (exact=1) | Base243=3.32% (exact=1)
+[ALGEBRA] Kulisch=3.141593 (err=0.0e+00) | Freivalds=(honest:1, cheat:0) | NaN_Heal=2/2
+[OMEGA-PARITY] Att_open=56/9768 (err=2.384e-07) | FFN_open=128/9530 (err=4.694e-07) | Single_open=56 (Neff=23.5)
+[STATUS] ALL_PASS_BIT_EXACT
+```
+
+FULL (1M Attn × 524K FFN), `rc = 0` :
+
+```
+[FOULEK] CtxBF16: Split=65.78% Joint=65.23% | Top7=74.68% (exact=1) | Wave=26.79% (exact=1) | Base243=3.32% (exact=1)
+[ALGEBRA] Kulisch=3.141593 (err=0.0e+00) | Freivalds=(honest:1, cheat:0) | NaN_Heal=2/2
+[OMEGA-BUILD] Atlas=28174.0 ms | FFN=15306.0 ms
+[OMEGA-PARITY] Att_open=384/66826 (err=8.345e-07) | FFN_open=444/34185 (err=5.424e-06) | Single_open=384 (Neff=241.5)
+[SPEED] Dense8T=0.48 tok/s (2075.00 ms) | OMEGA-B16-8T=648.6 q/s (1345.9x) | HorizonJump(L=64)=41512.1 tok/s (86137.6x!)
+[STATUS] ALL_PASS_BIT_EXACT
+```
+
+- Les erreurs de parité (`8.345e-07`, `5.424e-06`) sont identiques au log AI Studio ; les compteurs de chunks ouverts diffèrent légèrement (384 vs 525 sur 66826, 444 vs 543 sur 34185) car la version consolidée explore top-16 en phase 1, mais la parité reste exacte.
+- Kulisch : `1e18 + π - 1e18` restitue π exactement (err 0).
+- Dense8T = 0.48 tok/s ici contre 4.82–42 dans le log : machine plus lente. Les ratios (`1345.9x`, `86137.6x`) dépendent de cette baseline.
+
+## 4/7. Ce qui n'est PAS vérifié ici
 
 - **ASAN/UBSAN** : impossible en local (MinGW n'a pas libasan/libubsan). Branché en CI (`ci.yml`) et dans les notebooks Colab. Le `rc = 0` du log AI Studio n'est pas re-vérifié localement.
 - **T4 / CUDA `sm_75`** : aucun nvcc/CUDA sur cette machine ; uniquement dans `notebooks/qwen4_xeno_colab_t4.ipynb`.
@@ -118,6 +146,7 @@ Comparaison avec XENO (codec mesuré section 1b) :
 | Borne jointe < borne split de 0.088 b/w | TRUE |
 | FOULEK-WAVE / 243 `memcmp == 0` | TRUE (ratios data-dependent) |
 | OMEGA parité exacte vs dense | TRUE (mesuré) |
+| `xeno_omega_complete.c` quick + full | TRUE (`ALL_PASS_BIT_EXACT`, erreurs identiques au log) |
 | Pruning ~99.2 % des pages H16 | TRUE sur ces données |
 | Qwen2.5-0.5B fp32 CPU : 3.84 tok/s en décodage | TRUE (machine-dépendant) |
 | XENO accélère l'inférence dense Qwen0.5B | NON (plafond 1.8 tok/s < 3.84 tok/s mesurés) |
