@@ -20,11 +20,22 @@ load-sensitive); everything lands in `docs/goal/` before it lands in the README.
 
 ## Ledger
 
-- [ ] M1 (issue #13)
-- [ ] M2 (issue #14)
-- [ ] M3 (issue #15)
-- [ ] M4 (issue #16)
-- [ ] M5 (issue #17)
+- [x] M1 (issue #13) llama.cpp Q4 baseline
+- [x] M2 (issue #14) demo script
+- [x] M3 (issue #15) docs/RESULTS.md
+- [x] M4 (issue #16) real-weights OMEGA probe
+- [x] M5 (issue #17) blocked ledger
+
+## M1 result
+
+`llama-bench` CPU (`-ngl 0`, 4T): pp13 20.44-24.44 t/s, tg 6.97 (64 tok) - 8.95 (32 tok) t/s,
+vs 3.84 tok/s for the HF fp32 baseline. `llama-cli` produced no output on this machine.
+
+## M4 result
+
+Spectral pruning on the real lm_head never wins: 0.27x (R_SUB=16), 0.62x (R_SUB=32),
+0.69x (R_SUB=64 or ETA=1.01), parity exact (misses=0/16) in every configuration.
+Recorded in VERIFIED.md §7b.
 
 ## Notes
 

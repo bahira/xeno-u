@@ -38,6 +38,8 @@ The full test (1M Attn × 524K FFN) takes a few minutes on 2 cores; `--quick` is
 | FOULEK-WAVE / Base-243 / FWHT-Q2 | 26.80 % · 3.32 % · MSE ÷ 17.53 | 2 lossless, 1 lossy |
 | Fused GEMV vs raw BF16 | 1T: 1.63× slower · 4T: 0.89× (11 % faster) | marginal |
 | Qwen2.5-0.5B fp32 CPU (baseline) | 3.84 tok/s decode, 0.695 s prefill | reference |
+| llama.cpp Q4_K_M CPU (same model) | 6.97–8.95 tok/s decode (≥1.8× the fp32 baseline) | reference |
+| Spectral pruning on real lm_head | 0.27×–0.69× for R_SUB ∈ {16,32,64} | loses |
 
 Pruning ratios are data-dependent: on real weights the spectral pruning is ineffective (0.91× on lm_head). Throughputs depend on the machine; parity does not.
 

@@ -38,8 +38,12 @@ if ($Weights -ne "") {
 
 if ($Gguf -ne "") {
     Write-Host "== llama.cpp baseline"
-    & llama-cli -m $Gguf -p "Write a short C function that computes x*2+1." -n $LlamaTokens -t 4 --temp 0 -no-cnv 2>&1 |
-        Tee-Object -FilePath (Join-Path $Out "llama-q4.log") | Select-String "eval time|tokens per second"
+    # llama-cli produces no usable output on this machine; llama-bench does a real prefill+decode.
+    # PS5 turns native stderr into a terminating error under Stop, and llama-bench logs backends there.
+    $ErrorActionPreference = "Continue"
+    & llama-bench -m $Gguf -p 13 -n $LlamaTokens -t 4 -r 3 -ngl 0 2>&1 |
+        Tee-Object -FilePath (Join-Path $Out "llama-q4.log") | Select-String "pp13|tg32"
+    $ErrorActionPreference = "Stop"
 } else {
     Write-Host "skipped llama.cpp baseline (-Gguf not given)"
 }
