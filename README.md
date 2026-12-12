@@ -9,6 +9,8 @@ Expériences XENO en C99 : pruning exact par bornes spectrales et BVH hiérarchi
 | `xeno_spectral_lmhead.c` | LM-head exact : SVD spectral rang-32 + BVH 3 niveaux (macro → page → bloc), bornes certifiées en un seul YMM (32 octets), comparé à un oracle dense INT8 AVX2 et à une baseline spatiale 896D. |
 | `xeno_macro_dinkelbach_1m.c` | 1M × 64D : BVH macro 3 niveaux, FWHT-64 orthogonal (vérif Parseval), softmax exacte fenêtrée (sandwich Dinkelbach), baseline dense AVX2 honnête, Horizon-Jump L=16. |
 | `xeno_verify.c` | Vérificateur autonome : codec BF16 sans perte Top7-3Bit (plan d'exposants 3 bits + exceptions CSR), borne de Shannon split-plane, audit algébrique Freivalds sur F(2^61-1). Auto-test intégré (parité bit-exacte, queue non multiple de 8, forgery 1 bit détectée). |
+| `xeno_foulek.c` | Suite de compression FOULEK v10 sur 4M éléments (8 MiB BF16) : audit contextuel H(E,M), ondelette φ16 + delta-zigzag + zéro-skip (sans perte), ternaire Base-243 (5 trits/octet, blocs zéro 64), rotation Hadamard FWHT-64 avant quantification 2 bits. |
+| `xeno_omega.c` | Moteur XENO-OMEGA : filtrage certifié Parseval-16D (1 × `vpmaddwd`), Shared-BVH Batch-16, FFN ReLU exact, Horizon-Jump L=64 sur données non triées. Parité contre la baseline dense AVX2 (sortie 0 seulement si `attn_err < 1e-4` et `ffn_err < 1e-4`). Tailles surchargeables (`-DN_KV=...`, `-DN_FFN=...`). |
 
 ## Build
 
@@ -17,6 +19,8 @@ Requires AVX2+FMA (`-march=native`) and OpenMP. Without OpenMP the code still co
 ```
 gcc -O3 -march=native -ffp-contract=off -fopenmp -Wall -Wextra -Werror -std=c99 xeno_spectral_lmhead.c -lm -o xeno_spectral_lmhead
 gcc -O3 -march=native -ffp-contract=off -fopenmp -Wall -Wextra -Werror -std=c99 xeno_macro_dinkelbach_1m.c -lm -o xeno_macro_dinkelbach_1m
+gcc -O3 -march=native -ffp-contract=off -Wall -Wextra -Werror -std=c99 xeno_foulek.c -lm -o xeno_foulek
+gcc -O3 -march=native -ffp-contract=off -fopenmp -Wall -Wextra -Werror xeno_omega.c -lm -o xeno_omega
 ```
 
 Tested with GCC 15.2.0 (MinGW-w64) and OpenMP 4 threads on an **Intel i7-7660U** (2 cores / 4 threads, 16 GB RAM). CI builds with gcc and clang on ubuntu-latest (`.github/workflows/ci.yml`).
@@ -40,6 +44,18 @@ Colab T4 notebooks: `notebooks/xeno_u_colab_t4.ipynb` (strict builds, ASAN/UBSAN
 - Parité vs dense : 4.637 % des chunks ouverts, |d_logZ| = 1.8e-07, max|dV| = 6.2e-07.
 - Dense AVX2 4T : 10.31 tok/s ; Macro-BVH 1T : 4.6x, 4T : 10.4x ; avec Horizon-Jump L=16 : 1709.9 tok/s (165.9x).
 
+`xeno_foulek` (4M éléments, reproduit ici sur i7-7660U) :
+
+- CTX-BF16 : borne split 65.78 % (10.525 b/w) contre borne jointe H(E,M) 65.23 % (10.437 b/w) → le biais mantisse-dans-l'exposant est réel, la borne split est surestimée de 0.088 b/w.
+- FOULEK-WAVE : 8.00 MiB → 2.14 MiB (26.80 %, 3.73×), `memcmp == 0`.
+- FOULEK-243 : 8.00 MiB → 0.27 MiB (3.32 % = 0.531 b/w, 30.1× vs BF16), 49152/65536 blocs zéro, `memcmp == 0`.
+- FOULEK-FWHT64-Q2 : MSE outliers 2.9753e-03 → 1.6974e-04 (17.53×), Cos = 0.92162.
+
+`xeno_omega` (1M Attn × 524K FFN, non triés) :
+
+- Parité Batch-16 vs dense : Att_open 525/66826 (0.786 %), `logZ`-classe err 8.345e-07 ; FFN_open 543/34185 (1.588 %), err 5.424e-06 ; Neff = 160.5. Identiques au log AI Studio.
+- Débits : machine-dépendants. Ici (2 cœurs / 4 threads) : dense 1.37 tok/s, Shared-B16 1T 1833 q/s (1342×), 8T 3107 q/s (2275×), Horizon-Jump L=64 198870 tok/s (145623×). Le log AI Studio (8 vCPU) annonce 9513 q/s et 608866 tok/s : même code, matériel différent.
+
 ## Poids réels (Qwen2.5-0.5B)
 
 Le tenseur d'embedding/lm_head réel (151936 × 896, BF16 converti en f32) :
@@ -54,5 +70,7 @@ Résultat mesuré (i7-7660U) : exactitude conservée (`misses=0/16`) mais **aucu
 
 - Les gains dépendent fortement de la structure des données (clusters / décroissance spectrale) ; sur des poids réels, le pruning est inefficace (0.91x).
 - Pas encore de test sous ASAN/UBSAN pour `xeno_macro_dinkelbach_1m.c` en local (MinGW n'a pas libasan/libubsan) ; fait en CI et dans le notebook Colab.
+- `xeno_foulek.c` / `xeno_omega.c` : ASAN/UBSAN aussi en CI seulement (même limitation MinGW). Le `rc = 0` du log AI Studio n'est pas re-vérifié ici.
+- Les débits Horizon-Jump comptent `L` jetons par saut quand `Neff` passe le seuil : c'est un débit « horizon compté », pas des jetons acceptés validés sémantiquement.
 - Sur 152K clusterisé, le batch-16 dense bat le BVH spectral (6.31x vs 5.26x).
 - Les timings varient avec la charge machine ; la parité (0 miss) est stable, pas les débits.

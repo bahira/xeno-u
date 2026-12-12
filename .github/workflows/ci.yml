@@ -26,14 +26,34 @@ jobs:
             -Wall -Wextra -Werror -std=c99 xeno_macro_dinkelbach_1m.c -lm -o xeno_macro_dinkelbach_1m
           ${{ matrix.cc }} -O3 -march=native -ffp-contract=off \
             -Wall -Wextra -Werror -std=c99 xeno_verify.c -lm -o xeno_verify
+          ${{ matrix.cc }} -O3 -march=native -ffp-contract=off \
+            -Wall -Wextra -Werror -std=c99 xeno_foulek.c -lm -o xeno_foulek
+          ${{ matrix.cc }} -O3 -march=native -ffp-contract=off -fopenmp \
+            -Wall -Wextra -Werror xeno_omega.c -lm -o xeno_omega
+          ${{ matrix.cc }} -O3 -march=native -ffp-contract=off -fopenmp \
+            -Wall -Wextra -Werror "-DN_KV=(1u<<16)" "-DN_FFN=(1u<<15)" -DN_B_1T=2 -DN_B_8T=4 \
+            xeno_omega.c -lm -o xeno_omega_small
       - name: XENO verifier self-test
         run: ./xeno_verify
+      - name: FOULEK codecs (lossless parity)
+        run: ./xeno_foulek
+      - name: OMEGA parity vs dense (scaled)
+        run: ./xeno_omega_small
       - name: ASAN/UBSAN
         run: |
           ${{ matrix.cc }} -O2 -march=native -ffp-contract=off -fopenmp \
             -fsanitize=address,undefined -fno-sanitize-recover=all -std=c99 \
             xeno_macro_dinkelbach_1m.c -lm -o dk_asan
           ./dk_asan
+          ${{ matrix.cc }} -O2 -march=native -ffp-contract=off -fopenmp \
+            -fsanitize=address,undefined -fno-sanitize-recover=all \
+            "-DN_KV=(1u<<15)" "-DN_FFN=(1u<<14)" -DN_B_1T=1 -DN_B_8T=2 \
+            xeno_omega.c -lm -o omega_asan
+          ./omega_asan
+          ${{ matrix.cc }} -O2 -march=native -ffp-contract=off \
+            -fsanitize=address,undefined -fno-sanitize-recover=all -std=c99 \
+            xeno_foulek.c -lm -o foulek_asan
+          ./foulek_asan
       - name: Run parity checks
         run: |
           ./xeno_macro_dinkelbach_1m
