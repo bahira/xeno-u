@@ -45,9 +45,20 @@ static double omp_get_wtime(void) { return (double)clock() / (double)CLOCKS_PER_
 static double now_ms(void) { return omp_get_wtime() * 1000.0; }
 static void *x_alloc(size_t sz) {
     if (sz == 0) sz = 32u;
-    return _aligned_malloc((sz + 31u) & ~(size_t)31u, 32u);
+    size_t p = (sz + 31u) & ~(size_t)31u;
+#if defined(_WIN32)
+    return _aligned_malloc(p, 32u);
+#else
+    return aligned_alloc(32u, p);
+#endif
 }
-static void x_free(void *p) { if (p) _aligned_free(p); }
+static void x_free(void *p) {
+#if defined(_WIN32)
+    if (p) _aligned_free(p);
+#else
+    free(p);
+#endif
+}
 
 typedef struct { uint64_t s; } FastRng;
 static inline uint64_t xs64(FastRng *r) {

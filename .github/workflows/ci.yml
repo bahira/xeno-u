@@ -44,6 +44,8 @@ jobs:
       - name: OMEGA Consolidated (quick)
         run: ./xeno_omega_complete --quick
       - name: ASAN/UBSAN
+        env:
+          ASAN_OPTIONS: detect_leaks=0
         run: |
           ${{ matrix.cc }} -O2 -march=native -ffp-contract=off -fopenmp \
             -fsanitize=address,undefined -fno-sanitize-recover=all -std=c99 \

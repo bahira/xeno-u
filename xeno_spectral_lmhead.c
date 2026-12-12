@@ -61,10 +61,18 @@ static double now_ms(void) {
 static void *x_aligned_alloc(size_t sz) {
     if (sz == 0) sz = 32u;
     size_t p = (sz + 31u) & ~(size_t)31u;
+#if defined(_WIN32)
     return _aligned_malloc(p, 32u);
+#else
+    return aligned_alloc(32u, p);
+#endif
 }
 static void x_aligned_free(void *ptr) {
+#if defined(_WIN32)
     if (ptr) _aligned_free(ptr);
+#else
+    free(ptr);
+#endif
 }
 
 typedef struct { uint64_t s; } FastRng;
