@@ -129,6 +129,25 @@ FULL (1M Attn × 524K FFN), `rc = 0` :
 - Kulisch : `1e18 + π - 1e18` restitue π exactement (err 0).
 - Dense8T = 0.48 tok/s ici contre 4.82–42 dans le log : machine plus lente. Les ratios (`1345.9x`, `86137.6x`) dépendent de cette baseline.
 
+## 7. GEMV fusionne vs lecture BF16 brute (`xeno_gemv_bench.c`, lm_head reel)
+
+`./xeno_gemv_bench --weights lm_head.f32 151936 896` (i7-7660U, 4 threads OpenMP) :
+
+```
+[CODEC] M=151936 K=896 N=136134656 | compressed=76.74% of BF16 | exc=2.66% | parity=TRUE
+[DECODE] 1T: 0.36 GB/s | 4T: 1.13 GB/s
+[GEMV dense BF16] 1T: 386.58 ms | 4T: 242.51 ms
+[GEMV fused Top7] 1T: 628.98 ms | 4T: 216.12 ms
+[CHECK] max|fused-dense| = 2.086e-07 (max|dense| = 6.540e-01, rel = 3.19e-07)
+[VERDICT] fused/dense time ratio 1T: 1.63x | 4T: 0.89x (>1 = fused slower)
+```
+
+- En 1 thread le chemin fusionne perd (1.63x) : la decompression coute plus que les 23 % de bande passante economises.
+- En 4 threads il gagne marginalement (0.89x, soit 11 %) sur ce GEMV 151936 x 896. Gain fragile, dependant de la machine et du noyau.
+- Le decodage multi-thread passe de 0.36 a 1.13 GB/s (3.1x sur 4 threads).
+- L'ecart n'est pas nul (rel 3.2e-07) car les exceptions sont ajoutees apres la boucle vectorielle, dans un ordre different du chemin dense.
+- Note : le decode mesure ici (0.36 GB/s 1T) differe du 1.35 GB/s mesure par `xeno_verify --weights` ; harnais et chronometrage differents, chiffre a prendre avec cette reserve.
+
 ## 4/7. Ce qui n'est PAS vérifié ici
 
 - **ASAN/UBSAN** : impossible en local (MinGW n'a pas libasan/libubsan). Branché en CI (`ci.yml`) et dans les notebooks Colab. Le `rc = 0` du log AI Studio n'est pas re-vérifié localement.
@@ -147,6 +166,7 @@ FULL (1M Attn × 524K FFN), `rc = 0` :
 | FOULEK-WAVE / 243 `memcmp == 0` | TRUE (ratios data-dependent) |
 | OMEGA parité exacte vs dense | TRUE (mesuré) |
 | `xeno_omega_complete.c` quick + full | TRUE (`ALL_PASS_BIT_EXACT`, erreurs identiques au log) |
+| GEMV fusionné vs BF16 brut (4T) | Marginal (0.89x, 11 %) ; perd en 1T (1.63x) |
 | Pruning ~99.2 % des pages H16 | TRUE sur ces données |
 | Qwen2.5-0.5B fp32 CPU : 3.84 tok/s en décodage | TRUE (machine-dépendant) |
 | XENO accélère l'inférence dense Qwen0.5B | NON (plafond 1.8 tok/s < 3.84 tok/s mesurés) |
