@@ -58,21 +58,19 @@ static double now_ms(void) {
     return omp_get_wtime() * 1000.0;
 }
 
+/* 32-byte aligned alloc, portable C99: aligned_alloc is C11 and hidden under -std=c99,
+ * and MSVC/MinGW only provide _aligned_malloc. Over-allocate and store the raw pointer. */
 static void *x_aligned_alloc(size_t sz) {
     if (sz == 0) sz = 32u;
     size_t p = (sz + 31u) & ~(size_t)31u;
-#if defined(_WIN32)
-    return _aligned_malloc(p, 32u);
-#else
-    return aligned_alloc(32u, p);
-#endif
+    void *raw = malloc(p + 32u + sizeof(void *));
+    if (!raw) return NULL;
+    uintptr_t aligned = ((uintptr_t)raw + sizeof(void *) + 31u) & ~(uintptr_t)31u;
+    ((void **)aligned)[-1] = raw;
+    return (void *)aligned;
 }
 static void x_aligned_free(void *ptr) {
-#if defined(_WIN32)
-    if (ptr) _aligned_free(ptr);
-#else
-    free(ptr);
-#endif
+    if (ptr) free(((void **)ptr)[-1]);
 }
 
 typedef struct { uint64_t s; } FastRng;
