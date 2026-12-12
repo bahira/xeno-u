@@ -18,18 +18,32 @@
  * Compile:
  *   gcc -O3 -march=native -ffp-contract=off -fopenmp -Wall -Wextra -Werror -std=c99 \
  *       xeno_spectral_lmhead.c -lm -o xeno_spectral_lmhead.exe
+ *
+ * Real weights (raw little-endian f32, row-major [V x D]):
+ *   ./xeno_spectral_lmhead --weights lm_head.f32 151936 896
  */
 
 #include <float.h>
 #include <immintrin.h>
 #include <malloc.h>
 #include <math.h>
+#ifdef _OPENMP
 #include <omp.h>
+#else
+/* Serial fallback: build without -fopenmp (GCC still warns on omp pragmas under -Wall) */
+static int omp_get_max_threads(void) { return 1; }
+static int omp_get_thread_num(void) { return 0; }
+static double omp_get_wtime(void) { return (double)clock() / (double)CLOCKS_PER_SEC; }
+#endif
 #include <stdint.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
 #include <time.h>
+
+#if !defined(__AVX2__) || !defined(__FMA__)
+#error "xeno_spectral_lmhead.c requires AVX2+FMA: use -march=native (or -mavx2 -mfma)"
+#endif
 
 #define VH_BLOCK 16u
 #define VH_PAGE 256u
@@ -876,6 +890,7 @@ static uint32_t spectral_vh_argmax(const SpecLMHead *idx, const float *h, float 
     /* 1. Macro tier (in L1d!) */
     double mac_ub[256];
     int mac_ord[256];
+    memset(mac_ord, 0, sizeof(mac_ord));
     for (uint32_t m = 0; m < idx->n_macros; m++) {
         mac_ub[m] = spec_node_ub(&idx->mac_meta[m], idx->mac_mu + (size_t)m * R_SUB,
                                  idx->mac_lo + (size_t)m * R_SUB, idx->mac_hi + (size_t)m * R_SUB, &q);
@@ -1147,8 +1162,69 @@ static int run_case(const char *name, uint32_t V, uint32_t D, int mode, int nq) 
     return (sp_miss != 0 || sx_miss != 0) ? 1 : 0;
 }
 
-int main(void) {
+/* Real LM-head weights from a raw f32 dump: ./xeno_spectral_lmhead --weights file.bin V D */
+static int run_real_weights(const char *path, uint32_t V, uint32_t D) {
+    FILE *f = fopen(path, "rb");
+    if (!f) { fprintf(stderr, "cannot open %s\n", path); return 2; }
+    float *W = (float *)malloc((size_t)V * D * sizeof(float));
+    if (!W) { fclose(f); return 2; }
+    size_t got = fread(W, sizeof(float), (size_t)V * D, f);
+    fclose(f);
+    if (got != (size_t)V * D) {
+        fprintf(stderr, "short read: %zu / %zu floats\n", got, (size_t)V * D);
+        free(W);
+        return 2;
+    }
+    printf("=== Real LM-head: %s (V=%u, D=%u) ===\n", path, V, D);
+
+    SpecLMHead idx;
+    double tb0 = now_ms();
+    if (build_lm_head(W, NULL, V, D, 1, &idx) != 0) { free(W); return 1; }
+    double tb1 = now_ms();
+    printf("  Build (SVD32 + Cluster + DualBounds): %.1f ms (SpecIdx=%.2f MiB vs Dense=%.2f MiB)\n",
+           tb1 - tb0,
+           (double)((size_t)V * R_SUB + (size_t)idx.n_pages * R_SUB * 3u + (size_t)idx.n_blocks * R_SUB * 3u) / 1048576.0,
+           (double)((size_t)V * idx.D_pad) / 1048576.0);
+
+    const int nq = 16;
+    float *Q = (float *)malloc((size_t)nq * D * sizeof(float));
+    FastRng qr = { 0xDEADBEEFCAFE0123ULL };
+    for (int qi = 0; qi < nq; qi++) {
+        uint32_t pick = (uint32_t)(rng_next(&qr) % V);
+        for (uint32_t d = 0; d < D; d++)
+            Q[(size_t)qi * D + d] = W[(size_t)pick * D + d] * 6.0f + rng_gauss(&qr) * 0.04f;
+    }
+    float *logits = (float *)malloc((size_t)V * sizeof(float));
+    uint32_t *ref_id = (uint32_t *)malloc((size_t)nq * sizeof(uint32_t));
+    float *ref_sc = (float *)malloc((size_t)nq * sizeof(float));
+
+    double td0 = now_ms();
+    for (int qi = 0; qi < nq; qi++) ref_id[qi] = dense_argmax(&idx, Q + (size_t)qi * D, logits, &ref_sc[qi]);
+    double td1 = now_ms();
+    uint64_t ev = 0; uint32_t miss = 0;
+    double ts0 = now_ms();
+    for (int qi = 0; qi < nq; qi++) {
+        float sc; uint64_t e;
+        uint32_t got = spectral_vh_argmax(&idx, Q + (size_t)qi * D, &sc, &e);
+        ev += e;
+        if (got != ref_id[qi] && fabsf(sc - ref_sc[qi]) > 1e-4f) miss++;
+    }
+    double ts1 = now_ms();
+    double ms_dense = (td1 - td0) / nq, ms_spec = (ts1 - ts0) / nq;
+    printf("  Dense INT8 B=1       : %6.3f ms/tok (%7.1f tok/s) [baseline 1.00x]\n", ms_dense, 1000.0 / ms_dense);
+    printf("  NEW Spectral-32D BVH : %6.3f ms/tok (%7.1f tok/s) | %5.2fx | eval=%.3f%% | misses=%u/%d\n",
+           ms_spec, 1000.0 / ms_spec, ms_dense / ms_spec, 100.0 * ev / ((double)nq * V), miss, nq);
+
+    free(W); free(Q); free(logits); free(ref_id); free(ref_sc);
+    free_lm_head(&idx);
+    return miss != 0;
+}
+
+int main(int argc, char **argv) {
     setvbuf(stdout, NULL, _IONBF, 0);
+    if (argc == 5 && strcmp(argv[1], "--weights") == 0) {
+        return run_real_weights(argv[2], (uint32_t)strtoul(argv[3], NULL, 10), (uint32_t)strtoul(argv[4], NULL, 10));
+    }
     printf("XENO-SPECTRAL-SVD-PRUNE LM-Head Benchmark (OpenMP threads=%d)\n\n",
            omp_get_max_threads());
     int rc = 0;
@@ -1157,6 +1233,9 @@ int main(void) {
     rc |= run_case("Clustered-Unordered-152K (Qwen2.5-0.5B)", 151936u, 896u, 1, 16);
     rc |= run_case("Spectral-Decay-152K (Unclustered Rank-16)", 151936u, 896u, 2, 16);
     rc |= run_case("Flat-Isotropic-32K (Negative Control)", 32768u, 896u, 0, 16);
+    /* Edge cases: partial last block/page/macro (V not a multiple of 256), single row */
+    rc |= run_case("Edge-V257-D64 (partial page/macro)", 257u, 64u, 1, 8);
+    rc |= run_case("Edge-V1-D32 (single row)", 1u, 32u, 2, 4);
     printf("OVERALL_PARITY: %s\n", rc == 0 ? "PASS (0 MISSES)" : "FAIL");
     return rc;
 }

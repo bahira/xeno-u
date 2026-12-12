@@ -11,12 +11,16 @@ Expériences XENO en C99 : pruning exact par bornes spectrales et BVH hiérarchi
 
 ## Build
 
+Requires AVX2+FMA (`-march=native`) and OpenMP. Without OpenMP the code still compiles (serial fallback), but GCC warns on `omp` pragmas under `-Wall`.
+
 ```
 gcc -O3 -march=native -ffp-contract=off -fopenmp -Wall -Wextra -Werror -std=c99 xeno_spectral_lmhead.c -lm -o xeno_spectral_lmhead
 gcc -O3 -march=native -ffp-contract=off -fopenmp -Wall -Wextra -Werror -std=c99 xeno_macro_dinkelbach_1m.c -lm -o xeno_macro_dinkelbach_1m
 ```
 
-Testé avec GCC 15.2.0 (MinGW-w64) et OpenMP 4 threads.
+Tested with GCC 15.2.0 (MinGW-w64) and OpenMP 4 threads on an **Intel i7-7660U** (2 cores / 4 threads, 16 GB RAM). CI builds with gcc and clang on ubuntu-latest (`.github/workflows/ci.yml`).
+
+Colab T4 notebook: `notebooks/xeno_u_colab_t4.ipynb` (strict builds, ASAN/UBSAN, benchmarks, real weights, GPU baseline).
 
 ## Résultats mesurés (vérifiés localement)
 
@@ -35,8 +39,19 @@ Testé avec GCC 15.2.0 (MinGW-w64) et OpenMP 4 threads.
 - Parité vs dense : 4.637 % des chunks ouverts, |d_logZ| = 1.8e-07, max|dV| = 6.2e-07.
 - Dense AVX2 4T : 10.31 tok/s ; Macro-BVH 1T : 4.6x, 4T : 10.4x ; avec Horizon-Jump L=16 : 1709.9 tok/s (165.9x).
 
+## Poids réels (Qwen2.5-0.5B)
+
+Le tenseur d'embedding/lm_head réel (151936 × 896, BF16 converti en f32) :
+
+```
+./xeno_spectral_lmhead --weights lm_head.f32 151936 896
+```
+
+Résultat mesuré (i7-7660U) : exactitude conservée (`misses=0/16`) mais **aucun gain** : `eval=61.688%`, `0.91x` (58.25 ms/tok vs 53.00 ms dense). Sur des poids réels, les bornes ne prunent pas assez ; le gain des cas synthétiques ne se transfère pas tel quel.
+
 ## Limites connues
 
-- Les gains dépendent fortement de la structure des données (clusters / décroissance spectrale) ; mesuré sur des données synthétiques, pas encore sur des poids réels.
-- Pas encore de test sous ASAN/UBSAN pour `xeno_macro_dinkelbach_1m.c`.
+- Les gains dépendent fortement de la structure des données (clusters / décroissance spectrale) ; sur des poids réels, le pruning est inefficace (0.91x).
+- Pas encore de test sous ASAN/UBSAN pour `xeno_macro_dinkelbach_1m.c` en local (MinGW n'a pas libasan/libubsan) ; fait en CI et dans le notebook Colab.
 - Sur 152K clusterisé, le batch-16 dense bat le BVH spectral (6.31x vs 5.26x).
+- Les timings varient avec la charge machine ; la parité (0 miss) est stable, pas les débits.

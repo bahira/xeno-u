@@ -1,0 +1,36 @@
+name: ci
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+jobs:
+  build-and-run:
+    strategy:
+      fail-fast: false
+      matrix:
+        cc: [gcc, clang]
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install toolchain
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y ${{ matrix.cc }} libomp-dev
+      - name: Build (strict)
+        run: |
+          ${{ matrix.cc }} -O3 -march=native -ffp-contract=off -fopenmp \
+            -Wall -Wextra -Werror -std=c99 xeno_spectral_lmhead.c -lm -o xeno_spectral_lmhead
+          ${{ matrix.cc }} -O3 -march=native -ffp-contract=off -fopenmp \
+            -Wall -Wextra -Werror -std=c99 xeno_macro_dinkelbach_1m.c -lm -o xeno_macro_dinkelbach_1m
+      - name: ASAN/UBSAN
+        run: |
+          ${{ matrix.cc }} -O2 -march=native -ffp-contract=off -fopenmp \
+            -fsanitize=address,undefined -fno-sanitize-recover=all -std=c99 \
+            xeno_macro_dinkelbach_1m.c -lm -o dk_asan
+          ./dk_asan
+      - name: Run parity checks
+        run: |
+          ./xeno_macro_dinkelbach_1m
+          ./xeno_spectral_lmhead

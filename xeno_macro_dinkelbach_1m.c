@@ -17,11 +17,22 @@
 #include <immintrin.h>
 #include <malloc.h>
 #include <math.h>
+#ifdef _OPENMP
 #include <omp.h>
+#else
+/* Serial fallback: build without -fopenmp (GCC still warns on omp pragmas under -Wall) */
+static int omp_get_max_threads(void) { return 1; }
+static int omp_get_thread_num(void) { return 0; }
+static double omp_get_wtime(void) { return (double)clock() / (double)CLOCKS_PER_SEC; }
+#endif
 #include <stdint.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+
+#if !defined(__AVX2__) || !defined(__FMA__)
+#error "xeno_macro_dinkelbach_1m.c requires AVX2+FMA: use -march=native (or -mavx2 -mfma)"
+#endif
 
 #define N_VEC        (1u << 20) /* 1,048,576 KV tokens */
 #define D_DIM        64u
@@ -328,6 +339,22 @@ static void free_macro_bvh(MacroBVH *b) {
     x_free(b->m_mu_u8); x_free(b->p_mu_u8); x_free(b->c_mu_u8);
 }
 
+/* Structural self-check: pages partition chunks contiguously and chunks partition [0, N) */
+static int check_bvh_invariants(const MacroBVH *b) {
+    uint32_t expect = 0;
+    for (uint32_t p = 0; p < b->n_pages; p++) {
+        if (b->p_meta[p].s_child != expect) return 0;
+        expect = b->p_meta[p].e_child;
+    }
+    if (expect != b->n_chunks) return 0;
+    uint32_t rows = 0;
+    for (uint32_t c = 0; c < b->n_chunks; c++) {
+        if (b->c_meta[c].e_child <= b->c_meta[c].s_child) return 0;
+        rows += b->c_meta[c].e_child - b->c_meta[c].s_child;
+    }
+    return rows == b->N;
+}
+
 /* ============================================================================
  * Certified INT8 Ball Upper Bound + Single-Stream Exact O2 Dinkelbach Softmax
  * ============================================================================ */
@@ -489,6 +516,7 @@ int main(void) {
     double tb0 = now_ms();
     build_macro_bvh(&bvh, N_VEC, raw_K, raw_V, raw_T);
     double tb1 = now_ms();
+    int inv_ok = check_bvh_invariants(&bvh);
     x_free(raw_K); x_free(raw_V); x_free(raw_T);
 
     float Q[D_DIM];
@@ -573,6 +601,7 @@ int main(void) {
 
     printf("[BUILD_UNSORTED_1M] %.1f ms (macros=%u, pages=%u, chunks=%u)\n",
            tb1 - tb0, bvh.n_macros, bvh.n_pages, bvh.n_chunks);
+    printf("[INVARIANTS] page/chunk ranges contiguous and cover N: %s\n", inv_ok ? "PASS" : "FAIL");
     printf("[FWHT64_ISOMETRY] d2_raw=%.6e vs d2_wht=%.6e (|err|=%.3e)\n", d2_raw, d2_wht, fabsf(d2_raw - d2_wht));
     printf("[PARITY] avg_opened=%.1f/%u (%.3f%%) | Neff=%.2f | |d_logZ|=%.3e | max|dV|=%.3e\n",
            (double)op_sum / N_1T, bvh.n_chunks, 100.0 * op_sum / ((double)N_1T * bvh.n_chunks),
@@ -584,5 +613,5 @@ int main(void) {
            (t41 - t40) / N_4T, qps_4t, qps_4t / dense_tps, tps_4t, tps_4t / dense_tps);
 
     free_macro_bvh(&bvh);
-    return (lz_err < 1e-4 && v_err < 1e-4) ? 0 : 1;
+    return (lz_err < 1e-4 && v_err < 1e-4 && inv_ok) ? 0 : 1;
 }
