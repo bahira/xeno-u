@@ -195,7 +195,7 @@ static uint16_t gauss_bf16(void) {
     return (uint16_t)((u + (((u >> 16) & 1u) + 0x7FFFu)) >> 16);
 }
 
-int main(void) {
+static int self_test(void) {
     /* N is deliberately not a multiple of 8 to exercise the tail path */
     const size_t N = 1024u * 1024u + 5u;
     uint16_t *W = (uint16_t *)malloc(N * sizeof(uint16_t));
@@ -226,4 +226,55 @@ int main(void) {
 
     free(W); free(out_3b); free(out_sm); free(exc_idx); free(exc_bf); free(W_rec);
     return ok ? 0 : 1;
+}
+
+/* ============================ real weights ============================ */
+static uint16_t f32_to_bf16_rne(float x) {
+    uint32_t u; memcpy(&u, &x, sizeof(u));
+    return (uint16_t)((u + (((u >> 16) & 1u) + 0x7FFFu)) >> 16);
+}
+
+/* Audit the codecs on a flat f32 tensor file (e.g. a Hugging Face safetensors slot). */
+static int run_weights(const char *path) {
+    FILE *f = fopen(path, "rb");
+    if (!f) { fprintf(stderr, "cannot open %s\n", path); return 2; }
+    if (fseek(f, 0, SEEK_END) != 0) { fclose(f); return 2; }
+    long bytes = ftell(f);
+    rewind(f);
+    if (bytes <= 0 || bytes % 4 != 0) { fclose(f); return 2; }
+    size_t N = (size_t)bytes / 4u;
+    float *Wf = (float *)malloc(N * sizeof(float));
+    uint16_t *W = (uint16_t *)malloc(N * sizeof(uint16_t));
+    if (!Wf || !W || fread(Wf, sizeof(float), N, f) != N) { fclose(f); free(Wf); free(W); return 2; }
+    fclose(f);
+    for (size_t i = 0; i < N; ++i) W[i] = f32_to_bf16_rne(Wf[i]);
+    free(Wf);
+
+    uint8_t top7[8];
+    uint8_t *out_3b = (uint8_t *)calloc((N / 8u) * 3u + 16u, 1);
+    uint8_t *out_sm = (uint8_t *)malloc(N);
+    uint32_t *exc_idx = (uint32_t *)malloc(N * sizeof(uint32_t));
+    uint16_t *exc_bf = (uint16_t *)malloc(N * sizeof(uint16_t));
+    uint16_t *W_rec = (uint16_t *)malloc(N * sizeof(uint16_t));
+    if (!out_3b || !out_sm || !exc_idx || !exc_bf || !W_rec) return 2;
+
+    size_t n_exc = 0;
+    size_t comp = xeno_top7_3bit_compress(W, N, top7, out_3b, out_sm, exc_idx, exc_bf, &n_exc);
+    xeno_top7_3bit_decompress_avx2(top7, out_3b, out_sm, exc_idx, exc_bf, n_exc, N, W_rec);
+
+    int parity = (memcmp(W, W_rec, N * sizeof(uint16_t)) == 0);
+    double sh = xeno_bf16_shannon_ratio(W, N);
+
+    printf("[XENO-VERIFY --weights %s] N=%zu | Parity=%s | Top7-3Bit=%.2f%% | Shannon-Bound=%.2f%% | exc=%zu (%.2f%%)\n",
+           path, N, parity ? "TRUE" : "FALSE", 100.0 * (double)comp / ((double)N * 2.0), 100.0 * sh,
+           n_exc, 100.0 * (double)n_exc / (double)N);
+    printf("[VERDICT] %s\n", parity ? "PASS" : "FAIL");
+
+    free(W); free(out_3b); free(out_sm); free(exc_idx); free(exc_bf); free(W_rec);
+    return parity ? 0 : 1;
+}
+
+int main(int argc, char **argv) {
+    if (argc == 3 && strcmp(argv[1], "--weights") == 0) return run_weights(argv[2]);
+    return self_test();
 }

@@ -31,6 +31,19 @@ Sortie :
 - `Freivalds=(1,0)` : `rᵀ(Wx) == (rᵀW)x` accepte le produit honnête et rejette une forgery d'un bit.
 - Limite : le test Freivalds est probabiliste (faux positif ≤ 1/|F| par vecteur), et il valide la cohérence algébrique du produit, pas la validité des données. `74.60 %` et `65.78 %` sont des mesures sur gaussien synthétique, pas des garanties.
 
+### 1b. Sur poids réels (Qwen2.5-0.5B, `lm_head` 151936 × 896, f32)
+
+Le tenseur réel (544 Mo f32, extrait du Hub par HTTP Range) converti en BF16, puis passé au codec :
+
+```
+[XENO-VERIFY --weights lm_head.f32] N=136134656 | Parity=TRUE | Top7-3Bit=76.74% | Shannon-Bound=66.12% | exc=3625184 (2.66%)
+[VERDICT] PASS
+```
+
+- `Parity=TRUE` sur 136 M éléments réels : la décompression est bit-exacte aussi hors données synthétiques.
+- `76.74 %` du BF16 (soit **-23.3 %** de RAM/VRAM) sur des poids réels : le chiffre `72 %` du log est dans cet ordre de grandeur. La borne de Shannon (66.12 %) montre qu'il reste ~10 points de marge à un codec parfait.
+- Limite : c'est un ratio de taille, pas un gain de vitesse ; et il dépend du tenseur (les embeddings/activations ne se compressent pas forcément pareil).
+
 ## 2. `xeno_foulek.c` : codecs sans perte + audit contextuel
 
 Sortie :
@@ -83,6 +96,7 @@ Run réduit (surcharges `-DN_KV=(1u<<17) -DN_FFN=(1u<<16)`), utilisé par la CI 
 | Élément | Verdict |
 |---|---|
 | Top7-3Bit sans perte (parité, queue) | TRUE (data-dependent) |
+| Top7-3Bit sur poids réels Qwen lm_head (76.74 %, parité) | TRUE (ratio de taille seulement) |
 | Freivalds F(2^61-1) détecte 1 bit | TRUE (probabiliste) |
 | Borne jointe < borne split de 0.088 b/w | TRUE |
 | FOULEK-WAVE / 243 `memcmp == 0` | TRUE (ratios data-dependent) |
