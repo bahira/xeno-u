@@ -9,7 +9,7 @@
  *   Certified Outward Upper Bound (in 32 bytes = ONE YMM load per node/row!):
  *     <w_r, x> <= <u_r, t> + ||R_r||_2 * ||x_perp||_2 + ||V_sub * R_r||_2 * ||t||_2
  *
- * Compares head-to-head on i7-7660U against:
+ * Compares head-to-head against:
  *   1) Dense 8-row blocked AVX2 INT8 (vpmaddubsw + vpmaddwd)
  *   2) Spatial 2-tier 896D Vocabulary Horizon baseline (Super-Page 256 + Block 16)
  *   3) NEW XENO-SPECTRAL-SVD-PRUNE (32D Macro->Page->Block + 32D Row Pre-Screen)
@@ -273,6 +273,8 @@ static void prepare_query(const SpecLMHead *idx, const float *h, SpecQuery *q) {
     for (uint32_t d = 0; d < idx->D; d++) {
         float scaled = h[d] / sc;
         int qi = (int)(scaled + (scaled < 0.0f ? -0.5f : 0.5f));
+        /* |qi| <= 64 keeps vpmaddubsw (u8 x s8 -> i16) saturation-free:
+         * worst pair 255*64 + 255*64 = 32640 < 32767. Do not widen this clamp. */
         qi = clamp_i32(qi, -64, 63);
         q->xq[d] = (int8_t)qi;
         sm += qi;
@@ -482,6 +484,11 @@ static int build_lm_head(const float *W_in, const float *bias_in, uint32_t V, ui
     out->n_blocks = (V + VH_BLOCK - 1u) / VH_BLOCK;
     out->n_pages  = (V + VH_PAGE - 1u) / VH_PAGE;
     out->n_macros = (out->n_pages + VH_MACRO_PGS - 1u) / VH_MACRO_PGS;
+    /* spectral_vh_argmax uses fixed mac_ub[256]/mac_ord[256] on the stack */
+    if (out->n_macros > 256u) {
+        fprintf(stderr, "V=%u needs %u macros > 256 (fixed arrays)\n", V, out->n_macros);
+        return -1;
+    }
 
     /* 1. Quantize W_in row-wise to u8 (128+i8) first so Dense INT8 baseline is canonical */
     uint8_t *tmp_w_u8 = (uint8_t *)x_aligned_alloc((size_t)V * d_pad);
@@ -1062,7 +1069,7 @@ static int run_case(const char *name, uint32_t V, uint32_t D, int mode, int nq) 
 
     SpecLMHead idx;
     double tb0 = now_ms();
-    build_lm_head(W, bias, V, D, (mode != 0), &idx);
+    if (build_lm_head(W, bias, V, D, (mode != 0), &idx) != 0) { free(W); free(bias); return 1; }
     double tb1 = now_ms();
     printf("  Build (SVD32 + Cluster + DualBounds): %.1f ms (SpecIdx=%.2f MiB vs Dense=%.2f MiB)\n",
            tb1 - tb0,
@@ -1142,7 +1149,7 @@ static int run_case(const char *name, uint32_t V, uint32_t D, int mode, int nq) 
 
 int main(void) {
     setvbuf(stdout, NULL, _IONBF, 0);
-    printf("XENO-SPECTRAL-SVD-PRUNE LM-Head Benchmark on i7-7660U (OpenMP threads=%d)\n\n",
+    printf("XENO-SPECTRAL-SVD-PRUNE LM-Head Benchmark (OpenMP threads=%d)\n\n",
            omp_get_max_threads());
     int rc = 0;
     rc |= run_case("Clustered-Unordered-32K (Llama-class)", 32768u, 896u, 1, 20);
