@@ -24,6 +24,10 @@ jobs:
             -Wall -Wextra -Werror -std=c99 xeno_spectral_lmhead.c -lm -o xeno_spectral_lmhead
           ${{ matrix.cc }} -O3 -march=native -ffp-contract=off -fopenmp \
             -Wall -Wextra -Werror -std=c99 xeno_macro_dinkelbach_1m.c -lm -o xeno_macro_dinkelbach_1m
+          ${{ matrix.cc }} -O3 -march=native -ffp-contract=off \
+            -Wall -Wextra -Werror -std=c99 xeno_verify.c -lm -o xeno_verify
+      - name: XENO verifier self-test
+        run: ./xeno_verify
       - name: ASAN/UBSAN
         run: |
           ${{ matrix.cc }} -O2 -march=native -ffp-contract=off -fopenmp \

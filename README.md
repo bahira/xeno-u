@@ -8,6 +8,7 @@ Expériences XENO en C99 : pruning exact par bornes spectrales et BVH hiérarchi
 |---|---|
 | `xeno_spectral_lmhead.c` | LM-head exact : SVD spectral rang-32 + BVH 3 niveaux (macro → page → bloc), bornes certifiées en un seul YMM (32 octets), comparé à un oracle dense INT8 AVX2 et à une baseline spatiale 896D. |
 | `xeno_macro_dinkelbach_1m.c` | 1M × 64D : BVH macro 3 niveaux, FWHT-64 orthogonal (vérif Parseval), softmax exacte fenêtrée (sandwich Dinkelbach), baseline dense AVX2 honnête, Horizon-Jump L=16. |
+| `xeno_verify.c` | Vérificateur autonome : codec BF16 sans perte Top7-3Bit (plan d'exposants 3 bits + exceptions CSR), borne de Shannon split-plane, audit algébrique Freivalds sur F(2^61-1). Auto-test intégré (parité bit-exacte, queue non multiple de 8, forgery 1 bit détectée). |
 
 ## Build
 
