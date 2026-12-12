@@ -54,13 +54,6 @@ static inline uint16_t f32_to_bf16_rne(float x) {
     return (uint16_t)((u + (((u >> 16) & 1u) + 0x7FFFu)) >> 16);
 }
 
-static inline float bf16_to_f32(uint16_t b) {
-    uint32_t u = ((uint32_t)b) << 16;
-    float f;
-    memcpy(&f, &u, sizeof(f));
-    return f;
-}
-
 static inline float hsum256_ps(__m256 v) {
     __m128 s = _mm_add_ps(_mm256_castps256_ps128(v), _mm256_extractf128_ps(v, 1));
     s = _mm_hadd_ps(s, s);

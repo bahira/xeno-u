@@ -43,17 +43,9 @@ static double omp_get_wtime(void) { return (double)clock() / (double)CLOCKS_PER_
 #define ETA_OUT      1.0002f
 
 static double now_ms(void) { return omp_get_wtime() * 1000.0; }
-/* 32-byte aligned alloc, portable C99 (see xeno_spectral_lmhead.c). */
-static void *x_alloc(size_t sz) {
-    if (sz == 0) sz = 32u;
-    size_t p = (sz + 31u) & ~(size_t)31u;
-    void *raw = malloc(p + 32u + sizeof(void *));
-    if (!raw) return NULL;
-    uintptr_t aligned = ((uintptr_t)raw + sizeof(void *) + 31u) & ~(uintptr_t)31u;
-    ((void **)aligned)[-1] = raw;
-    return (void *)aligned;
-}
-static void x_free(void *p) { if (p) free(((void **)p)[-1]); }
+/* Heap block; all AVX2 accesses in this file are unaligned (loadu/storeu). */
+static void *x_alloc(size_t sz) { return malloc(sz ? sz : 1u); }
+static void x_free(void *p) { free(p); }
 
 typedef struct { uint64_t s; } FastRng;
 static inline uint64_t xs64(FastRng *r) {
@@ -109,7 +101,7 @@ static inline __m256 fast_exp256_ps(__m256 x) {
 static inline float l2_sq_64(const float *a, const float *b) {
     __m256 acc = _mm256_setzero_ps();
     for (int i = 0; i < 64; i += 8) {
-        __m256 d = _mm256_sub_ps(_mm256_load_ps(a + i), _mm256_load_ps(b + i));
+        __m256 d = _mm256_sub_ps(_mm256_loadu_ps(a + i), _mm256_loadu_ps(b + i));
         acc = _mm256_fmadd_ps(d, d, acc);
     }
     return hsum256_ps(acc);
@@ -118,9 +110,9 @@ static inline float l2_sq_64(const float *a, const float *b) {
 static inline int32_t dot_u8s8_64(const uint8_t *w, const int8_t *x) {
     const __m256i ones = _mm256_set1_epi16(1);
     __m256i a0 = _mm256_madd_epi16(_mm256_maddubs_epi16(
-        _mm256_load_si256((const __m256i *)w), _mm256_load_si256((const __m256i *)x)), ones);
+        _mm256_loadu_si256((const __m256i *)w), _mm256_loadu_si256((const __m256i *)x)), ones);
     __m256i a1 = _mm256_madd_epi16(_mm256_maddubs_epi16(
-        _mm256_load_si256((const __m256i *)(w + 32)), _mm256_load_si256((const __m256i *)(x + 32))), ones);
+        _mm256_loadu_si256((const __m256i *)(w + 32)), _mm256_loadu_si256((const __m256i *)(x + 32))), ones);
     __m256i s = _mm256_add_epi32(a0, a1);
     __m128i ss = _mm_add_epi32(_mm256_castsi256_si128(s), _mm256_extracti128_si256(s, 1));
     ss = _mm_hadd_epi32(ss, ss); ss = _mm_hadd_epi32(ss, ss);
@@ -462,7 +454,7 @@ static void macro_bvh_o2_query(const MacroBVH *b, const float *Q, float beta,
                         __m256 vw = _mm256_set1_ps(wt);
                         const float *vr = b->V + (size_t)(cs + k) * D_DIM;
                         for (size_t d = 0; d < D_DIM / 8; d++)
-                            v_acc[d] = _mm256_fmadd_ps(vw, _mm256_load_ps(vr + d * 8), v_acc[d]);
+                            v_acc[d] = _mm256_fmadd_ps(vw, _mm256_loadu_ps(vr + d * 8), v_acc[d]);
                     }
                 }
             }
@@ -470,7 +462,7 @@ static void macro_bvh_o2_query(const MacroBVH *b, const float *Q, float beta,
     }
     float inv_W = 1.0f / W;
     __m256 vinv = _mm256_set1_ps(inv_W);
-    for (size_t d = 0; d < D_DIM / 8; d++) _mm256_store_ps(out_V + d * 8, _mm256_mul_ps(v_acc[d], vinv));
+    for (size_t d = 0; d < D_DIM / 8; d++) _mm256_storeu_ps(out_V + d * 8, _mm256_mul_ps(v_acc[d], vinv));
     double lnW = log((double)W);
     *out_logZ = (double)m_best + lnW;
     *out_neff = exp(lnW + (double)dE_sum / (double)W);

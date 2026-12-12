@@ -58,19 +58,13 @@ static double now_ms(void) {
     return omp_get_wtime() * 1000.0;
 }
 
-/* 32-byte aligned alloc, portable C99: aligned_alloc is C11 and hidden under -std=c99,
- * and MSVC/MinGW only provide _aligned_malloc. Over-allocate and store the raw pointer. */
+/* Heap block; all AVX2 accesses in this file are unaligned (loadu/storeu),
+ * so plain malloc is enough and free() stays valid. */
 static void *x_aligned_alloc(size_t sz) {
-    if (sz == 0) sz = 32u;
-    size_t p = (sz + 31u) & ~(size_t)31u;
-    void *raw = malloc(p + 32u + sizeof(void *));
-    if (!raw) return NULL;
-    uintptr_t aligned = ((uintptr_t)raw + sizeof(void *) + 31u) & ~(uintptr_t)31u;
-    ((void **)aligned)[-1] = raw;
-    return (void *)aligned;
+    return malloc(sz ? sz : 1u);
 }
 static void x_aligned_free(void *ptr) {
-    if (ptr) free(((void **)ptr)[-1]);
+    free(ptr);
 }
 
 typedef struct { uint64_t s; } FastRng;
@@ -112,14 +106,14 @@ static inline int32_t dot_u8s8_full(const uint8_t *w, const int8_t *x, uint32_t 
     __m256i a0 = _mm256_setzero_si256(), a1 = _mm256_setzero_si256();
     uint32_t c = 0;
     for (; c + 64u <= d_pad; c += 64u) {
-        DOT_U8S8(a0, _mm256_load_si256((const __m256i *)(w + c)),
-                     _mm256_load_si256((const __m256i *)(x + c)), ones);
-        DOT_U8S8(a1, _mm256_load_si256((const __m256i *)(w + c + 32u)),
-                     _mm256_load_si256((const __m256i *)(x + c + 32u)), ones);
+        DOT_U8S8(a0, _mm256_loadu_si256((const __m256i *)(w + c)),
+                     _mm256_loadu_si256((const __m256i *)(x + c)), ones);
+        DOT_U8S8(a1, _mm256_loadu_si256((const __m256i *)(w + c + 32u)),
+                     _mm256_loadu_si256((const __m256i *)(x + c + 32u)), ones);
     }
     for (; c < d_pad; c += 32u) {
-        DOT_U8S8(a0, _mm256_load_si256((const __m256i *)(w + c)),
-                     _mm256_load_si256((const __m256i *)(x + c)), ones);
+        DOT_U8S8(a0, _mm256_loadu_si256((const __m256i *)(w + c)),
+                     _mm256_loadu_si256((const __m256i *)(x + c)), ones);
     }
     return hsum256_i32(_mm256_add_epi32(a0, a1));
 }
@@ -127,8 +121,8 @@ static inline int32_t dot_u8s8_full(const uint8_t *w, const int8_t *x, uint32_t 
 /* 1 single YMM register (32 bytes!) dot product! */
 static inline int32_t dot_u8s8_32(const uint8_t *w32, const int8_t *x32) {
     const __m256i ones = _mm256_set1_epi16(1);
-    __m256i p = _mm256_maddubs_epi16(_mm256_load_si256((const __m256i *)w32),
-                                     _mm256_load_si256((const __m256i *)x32));
+    __m256i p = _mm256_maddubs_epi16(_mm256_loadu_si256((const __m256i *)w32),
+                                     _mm256_loadu_si256((const __m256i *)x32));
     return hsum256_i32(_mm256_madd_epi16(p, ones));
 }
 
@@ -136,9 +130,9 @@ static inline int32_t dot_aabb32_ub(const uint8_t *lo32, const uint8_t *hi32,
                                     const int8_t *xp32, const int8_t *xn32) {
     const __m256i ones = _mm256_set1_epi16(1);
     __m256i ap = _mm256_madd_epi16(_mm256_maddubs_epi16(
-        _mm256_load_si256((const __m256i *)hi32), _mm256_load_si256((const __m256i *)xp32)), ones);
+        _mm256_loadu_si256((const __m256i *)hi32), _mm256_loadu_si256((const __m256i *)xp32)), ones);
     __m256i an = _mm256_madd_epi16(_mm256_maddubs_epi16(
-        _mm256_load_si256((const __m256i *)lo32), _mm256_load_si256((const __m256i *)xn32)), ones);
+        _mm256_loadu_si256((const __m256i *)lo32), _mm256_loadu_si256((const __m256i *)xn32)), ones);
     return hsum256_i32(_mm256_add_epi32(ap, an));
 }
 
@@ -147,10 +141,10 @@ static inline int32_t dot_aabb_full(const uint8_t *lo, const uint8_t *hi,
     const __m256i ones = _mm256_set1_epi16(1);
     __m256i ap = _mm256_setzero_si256(), an = _mm256_setzero_si256();
     for (uint32_t c = 0; c < d_pad; c += 32u) {
-        DOT_U8S8(ap, _mm256_load_si256((const __m256i *)(hi + c)),
-                     _mm256_load_si256((const __m256i *)(xp + c)), ones);
-        DOT_U8S8(an, _mm256_load_si256((const __m256i *)(lo + c)),
-                     _mm256_load_si256((const __m256i *)(xn + c)), ones);
+        DOT_U8S8(ap, _mm256_loadu_si256((const __m256i *)(hi + c)),
+                     _mm256_loadu_si256((const __m256i *)(xp + c)), ones);
+        DOT_U8S8(an, _mm256_loadu_si256((const __m256i *)(lo + c)),
+                     _mm256_loadu_si256((const __m256i *)(xn + c)), ones);
     }
     return hsum256_i32(_mm256_add_epi32(ap, an));
 }
@@ -160,15 +154,15 @@ static inline void dot8_u8s8_full(const uint8_t *w_base, uint32_t d_pad, const i
     __m256i a0 = _mm256_setzero_si256(), a1 = a0, a2 = a0, a3 = a0;
     __m256i a4 = a0, a5 = a0, a6 = a0, a7 = a0;
     for (uint32_t c = 0; c < d_pad; c += 32u) {
-        __m256i xv = _mm256_load_si256((const __m256i *)(x + c));
-        DOT_U8S8(a0, _mm256_load_si256((const __m256i *)(w_base + 0u * d_pad + c)), xv, ones);
-        DOT_U8S8(a1, _mm256_load_si256((const __m256i *)(w_base + 1u * d_pad + c)), xv, ones);
-        DOT_U8S8(a2, _mm256_load_si256((const __m256i *)(w_base + 2u * d_pad + c)), xv, ones);
-        DOT_U8S8(a3, _mm256_load_si256((const __m256i *)(w_base + 3u * d_pad + c)), xv, ones);
-        DOT_U8S8(a4, _mm256_load_si256((const __m256i *)(w_base + 4u * d_pad + c)), xv, ones);
-        DOT_U8S8(a5, _mm256_load_si256((const __m256i *)(w_base + 5u * d_pad + c)), xv, ones);
-        DOT_U8S8(a6, _mm256_load_si256((const __m256i *)(w_base + 6u * d_pad + c)), xv, ones);
-        DOT_U8S8(a7, _mm256_load_si256((const __m256i *)(w_base + 7u * d_pad + c)), xv, ones);
+        __m256i xv = _mm256_loadu_si256((const __m256i *)(x + c));
+        DOT_U8S8(a0, _mm256_loadu_si256((const __m256i *)(w_base + 0u * d_pad + c)), xv, ones);
+        DOT_U8S8(a1, _mm256_loadu_si256((const __m256i *)(w_base + 1u * d_pad + c)), xv, ones);
+        DOT_U8S8(a2, _mm256_loadu_si256((const __m256i *)(w_base + 2u * d_pad + c)), xv, ones);
+        DOT_U8S8(a3, _mm256_loadu_si256((const __m256i *)(w_base + 3u * d_pad + c)), xv, ones);
+        DOT_U8S8(a4, _mm256_loadu_si256((const __m256i *)(w_base + 4u * d_pad + c)), xv, ones);
+        DOT_U8S8(a5, _mm256_loadu_si256((const __m256i *)(w_base + 5u * d_pad + c)), xv, ones);
+        DOT_U8S8(a6, _mm256_loadu_si256((const __m256i *)(w_base + 6u * d_pad + c)), xv, ones);
+        DOT_U8S8(a7, _mm256_loadu_si256((const __m256i *)(w_base + 7u * d_pad + c)), xv, ones);
     }
     out[0] = hsum256_i32(a0); out[1] = hsum256_i32(a1);
     out[2] = hsum256_i32(a2); out[3] = hsum256_i32(a3);
@@ -192,14 +186,14 @@ static inline void dot8x4_u8s8_full(const uint8_t *w_base, uint32_t d_pad,
         const uint8_t *wr2 = w_base + (size_t)(r + 2) * d_pad;
         const uint8_t *wr3 = w_base + (size_t)(r + 3) * d_pad;
         for (uint32_t c = 0; c < d_pad; c += 32u) {
-            __m256i w0 = _mm256_load_si256((const __m256i *)(wr0 + c));
-            __m256i w1 = _mm256_load_si256((const __m256i *)(wr1 + c));
-            __m256i w2 = _mm256_load_si256((const __m256i *)(wr2 + c));
-            __m256i w3 = _mm256_load_si256((const __m256i *)(wr3 + c));
-            __m256i vx0 = _mm256_load_si256((const __m256i *)(x0 + c));
-            __m256i vx1 = _mm256_load_si256((const __m256i *)(x1 + c));
-            __m256i vx2 = _mm256_load_si256((const __m256i *)(x2 + c));
-            __m256i vx3 = _mm256_load_si256((const __m256i *)(x3 + c));
+            __m256i w0 = _mm256_loadu_si256((const __m256i *)(wr0 + c));
+            __m256i w1 = _mm256_loadu_si256((const __m256i *)(wr1 + c));
+            __m256i w2 = _mm256_loadu_si256((const __m256i *)(wr2 + c));
+            __m256i w3 = _mm256_loadu_si256((const __m256i *)(wr3 + c));
+            __m256i vx0 = _mm256_loadu_si256((const __m256i *)(x0 + c));
+            __m256i vx1 = _mm256_loadu_si256((const __m256i *)(x1 + c));
+            __m256i vx2 = _mm256_loadu_si256((const __m256i *)(x2 + c));
+            __m256i vx3 = _mm256_loadu_si256((const __m256i *)(x3 + c));
             DOT_U8S8(a00, w0, vx0, ones); DOT_U8S8(a01, w1, vx0, ones);
             DOT_U8S8(a02, w2, vx0, ones); DOT_U8S8(a03, w3, vx0, ones);
             DOT_U8S8(a10, w0, vx1, ones); DOT_U8S8(a11, w1, vx1, ones);
@@ -310,7 +304,7 @@ static void prepare_query(const SpecLMHead *idx, const float *h, SpecQuery *q) {
         const float *vk = idx->V_sub + (size_t)k * idx->D_pad;
         __m256 acc = _mm256_setzero_ps();
         for (uint32_t d = 0; d < idx->D_pad; d += 8u) {
-            acc = _mm256_fmadd_ps(_mm256_load_ps(vk + d), _mm256_load_ps(x_flt + d), acc);
+            acc = _mm256_fmadd_ps(_mm256_loadu_ps(vk + d), _mm256_loadu_ps(x_flt + d), acc);
         }
         __m128 hi = _mm256_extractf128_ps(acc, 1), lo = _mm256_castps256_ps128(acc);
         __m128 s = _mm_add_ps(lo, hi); s = _mm_hadd_ps(s, s); s = _mm_hadd_ps(s, s);
@@ -592,7 +586,7 @@ static int build_lm_head(const float *W_in, const float *bias_in, uint32_t V, ui
             const float *vk = out->V_sub + (size_t)k * d_pad;
             __m256 acc = _mm256_setzero_ps();
             for (uint32_t d = 0; d < d_pad; d += 8u) {
-                acc = _mm256_fmadd_ps(_mm256_loadu_ps(wf + d), _mm256_load_ps(vk + d), acc);
+                acc = _mm256_fmadd_ps(_mm256_loadu_ps(wf + d), _mm256_loadu_ps(vk + d), acc);
             }
             __m128 s = _mm_add_ps(_mm256_castps256_ps128(acc), _mm256_extractf128_ps(acc, 1));
             s = _mm_hadd_ps(s, s); s = _mm_hadd_ps(s, s);
