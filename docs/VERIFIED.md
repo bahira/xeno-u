@@ -56,6 +56,13 @@ Le tenseur réel (544 Mo f32, extrait du Hub par HTTP Range) converti en BF16, p
 - Le ratio est pilote par les exceptions : `ratio ~ (1.375 + 6*exc)/2` reproduit chaque mesure (2.66 % -> 76.74, 12.60 % -> 106.54) ; la borne de Shannon n'a pas de terme d'exception, d'ou l'ecart.
 - Limite : un seul tenseur par type et par modele (pas de dispersion par couche), et les sources fp32/fp16 passent par un arrondi BF16 avant codage : la parite est prouvee sur les donnees arrondies BF16, pas sur les poids d'origine.
 
+Extension (agent, `docs/goal/codec-extra.md`), 18 tenseurs de plus, parite TRUE partout :
+
+- whisper-small (poids CTranslate2 BF16) : le codec **grossit** ces tenseurs (193-315 % du BF16, 42-82 % d'exceptions) car top-7 ne couvre que 18-31 % des exposants. Pas re-verifie localement (aucun dump conserve) : rapporte, pas certifie.
+- NLI MiniLM / distilbert SST-2 : 73.9-78.0 %. glublm-36m : 73.47 % sur 39.3M params.
+- Qwen2 embed : 76.79 % (exc 2.68 %, Shannon 66.08 %, re-verifie a la main) vs Qwen2.5 76.74 % : indistinguables.
+- Dispersion par couche sur Qwen2.5 `q_proj` : 80.01-85.45 % (couches 0/5/12/23), les couches extremes compressent le moins.
+
 ### 1d. Algebre exacte sur tenseurs reels (TOP-4/5)
 
 Sur `q_proj` reel de Qwen2.5-0.5B (896x896), 229 376 produits scalaires, reference exacte `fsum` certifiee contre `Fraction` :
