@@ -93,8 +93,8 @@ Datasets cached: glue, bounding/ag_news, wikitext, gsm8k, imdb, cifar10, emotion
 | 42 | Largest tensor (Qwen embed, 544 MB) full audit | DONE (136.1M weights, 66.41% of bf16, roundtrip exact; top50.md) |
 | 43 | Fused GEMV on Jeeves output projection | planned |
 | 44 | Row-norm heavy-tail analysis of real weights | DONE (unimodal, CV 13%, excess kurtosis 1.04: not heavy-tailed) |
-| 45 | Codec block-size sweep (needs a code change) | planned |
-| 46 | Exception-budget fallback prototype (needs a code change) | planned |
+| 45 | Codec block-size sweep (needs a code change) | DONE (XENO_V7_BLK is redefined unguarded: not configurable as-is; guarded copy: 16384 beats 8192-2048 by 1.6-2.1 pt, 32768 only -0.15 pt on big tensors; N not a multiple crashes; block-exc-budget.md) |
+| 46 | Exception-budget fallback prototype (needs a code change) | DONE (capping all exceptions gains at most 0.115 pt for max abs err 1.0: not worth it; block-exc-budget.md) |
 | 47 | BitNet ternary pruning with zero blocks | DONE (zero structure does not help pruning; eval 52.713% reproduced) |
 | 48 | Freivalds on one random real matrix per model | DONE (BitNet 8/8, Jeeves 32/32, Qwen 32/32 honest; 0 forged; freivalds-models.md) |
 | 49 | Final real-model report merging all agent files | DONE (docs/goal/FINAL-REPORT.md) |
