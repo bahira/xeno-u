@@ -85,7 +85,7 @@ Datasets cached: glue, bounding/ag_news, wikitext, gsm8k, imdb, cifar10, emotion
 | 34 | Exception histogram per architecture | DONE (0.014-0.077% of weights on 5 architectures, norms 0; all blocks v7e4 but 3 raw; exception-hist.md) |
 | 35 | Kulisch on attention outputs of a real forward | DONE (o_proj 100% of f32 dots wrong, q·k 100%; max abs 8.3e-06 / 2.0e-03; exact ref 0 mismatches vs Fraction; kulisch-attn.md) |
 | 36 | Freivalds on every layer of one model | DONE (24 layers x 64 trials: honest 1536/1536, forged 0/1536; top50.md) |
-| 37 | Tail cases for every tensor shape seen | planned |
+| 37 | Tail cases for every tensor shape seen | DONE (18 shapes incl. N%8=2 and N%8=5: 18/18 exact; tail-shapes.md) |
 | 38 | Codec determinism (same input twice) | DONE (payload + exceptions byte-identical, roundtrip exact; top50.md) |
 | 39 | Tied vs untied output projection (Qwen tied, Jeeves untied) | DONE (Qwen tied: no lm_head tensor; Jeeves untied: explicit lm_head; top50.md) |
 | 40 | fp16 vs fp32 source rounding effect (opt-125m is fp16) | DONE (87.3% of elements lose mantissa bits at BF16 rounding; codec 76.39%) |
