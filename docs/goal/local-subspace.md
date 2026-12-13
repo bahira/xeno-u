@@ -33,3 +33,18 @@ queries: 16 | LOCAL  rank-32 per-cluster survivors: 60.868%  (K=64)
   different bound family, both measured before any C change.
 
 Ledger: L1 done, L2 done (falsifies L3), L3 skipped by measurement, L4 this file.
+
+## L2b rank sweep (the follow-up that matters)
+
+```
+R= 32 | global survivors 51.212% | local survivors 50.589% | local energy median 31.1% (clusters 3)
+R= 64 | global survivors 40.629% | local survivors 39.881% | local energy median 35.4% (clusters 3)
+R=128 | global survivors 22.874% | local survivors 21.399% | local energy median 43.0% (clusters 3)
+```
+
+- Raising the rank 32 -> 128 cuts survivors 2.2x (51.2% -> 22.9%); locality never buys
+  more than 1.5 point. The ceiling was the rank, not the locality. A per-cluster index
+  is not worth it at any rank tested; a higher global rank is the lever.
+- Caveat: `rank_sweep.py` draws the query noise twice (`q` and the `best` oracle use
+  different noise), so the absolute rates differ from the L2 run (51.2% vs 61.8% at
+  R=32). The paired global-vs-local comparison is unaffected (same queries for both).

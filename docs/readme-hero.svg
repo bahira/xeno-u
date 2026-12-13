@@ -1,0 +1,63 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="620" viewBox="0 0 1200 620" role="img" aria-label="xeno-u: exact pruning, lossless codecs, proof ledger, with measured numbers">
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#0b1017"/>
+      <stop offset="1" stop-color="#111a24"/>
+    </linearGradient>
+    <linearGradient id="accent" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0" stop-color="#3ddbd9"/>
+      <stop offset="1" stop-color="#f5b642"/>
+    </linearGradient>
+  </defs>
+  <rect width="1200" height="620" fill="url(#bg)"/>
+  <rect x="0" y="0" width="1200" height="6" fill="url(#accent)"/>
+
+  <text x="60" y="96" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="52" font-weight="700" fill="#e8eef4">xeno-u</text>
+  <text x="330" y="94" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="20" fill="#8fa3b3">exact pruning · lossless codecs · proof ledger</text>
+  <text x="60" y="130" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="17" fill="#62727f">C99 / AVX2 · never read data that cannot win · audit every number</text>
+
+  <!-- panel 1 -->
+  <rect x="60" y="170" width="352" height="330" rx="10" fill="#0f1620" stroke="#22303d"/>
+  <rect x="60" y="170" width="352" height="4" rx="2" fill="#3ddbd9"/>
+  <text x="84" y="212" font-family="ui-monospace, Consolas, monospace" font-size="19" font-weight="700" fill="#3ddbd9">EXACT PRUNING</text>
+  <text x="84" y="252" font-family="ui-monospace, Consolas, monospace" font-size="14" fill="#aab8c4">OMEGA, 1M Attn x 524K FFN</text>
+  <text x="84" y="282" font-family="ui-monospace, Consolas, monospace" font-size="26" font-weight="700" fill="#e8eef4">0.79% / 1.59%</text>
+  <text x="84" y="306" font-family="ui-monospace, Consolas, monospace" font-size="13" fill="#62727f">rows opened (Attn / FFN)</text>
+  <text x="84" y="342" font-family="ui-monospace, Consolas, monospace" font-size="14" fill="#aab8c4">error vs dense</text>
+  <text x="84" y="370" font-family="ui-monospace, Consolas, monospace" font-size="20" font-weight="700" fill="#e8eef4">8.3e-07 · 5.4e-06</text>
+  <text x="84" y="406" font-family="ui-monospace, Consolas, monospace" font-size="14" fill="#aab8c4">exact search over 17.18 GB</text>
+  <text x="84" y="434" font-family="ui-monospace, Consolas, monospace" font-size="20" font-weight="700" fill="#e8eef4">34 MB index</text>
+  <text x="84" y="458" font-family="ui-monospace, Consolas, monospace" font-size="13" fill="#62727f">504x less memory than the data</text>
+  <text x="84" y="482" font-family="ui-monospace, Consolas, monospace" font-size="13" fill="#62727f">same argmax as brute force</text>
+
+  <!-- panel 2 -->
+  <rect x="424" y="170" width="352" height="330" rx="10" fill="#0f1620" stroke="#22303d"/>
+  <rect x="424" y="170" width="352" height="4" rx="2" fill="#f5b642"/>
+  <text x="448" y="212" font-family="ui-monospace, Consolas, monospace" font-size="19" font-weight="700" fill="#f5b642">LOSSLESS CODECS</text>
+  <text x="448" y="252" font-family="ui-monospace, Consolas, monospace" font-size="14" fill="#aab8c4">Top7-3Bit, real Qwen weights</text>
+  <text x="448" y="282" font-family="ui-monospace, Consolas, monospace" font-size="26" font-weight="700" fill="#e8eef4">76.74%</text>
+  <text x="448" y="306" font-family="ui-monospace, Consolas, monospace" font-size="13" fill="#62727f">of BF16, bit-exact on 136M weights</text>
+  <text x="448" y="342" font-family="ui-monospace, Consolas, monospace" font-size="14" fill="#aab8c4">FOULEK-WAVE / Base-243</text>
+  <text x="448" y="370" font-family="ui-monospace, Consolas, monospace" font-size="20" font-weight="700" fill="#e8eef4">26.80% · 3.32%</text>
+  <text x="448" y="394" font-family="ui-monospace, Consolas, monospace" font-size="13" fill="#62727f">memcmp == 0 on every decoded byte</text>
+  <text x="448" y="430" font-family="ui-monospace, Consolas, monospace" font-size="14" fill="#aab8c4">honest limit: whisper-small</text>
+  <text x="448" y="458" font-family="ui-monospace, Consolas, monospace" font-size="20" font-weight="700" fill="#e8eef4">33/395 tensors grow</text>
+  <text x="448" y="482" font-family="ui-monospace, Consolas, monospace" font-size="13" fill="#62727f">worst 167%: the codec is data-dependent</text>
+
+  <!-- panel 3 -->
+  <rect x="788" y="170" width="352" height="330" rx="10" fill="#0f1620" stroke="#22303d"/>
+  <rect x="788" y="170" width="352" height="4" rx="2" fill="#57d977"/>
+  <text x="812" y="212" font-family="ui-monospace, Consolas, monospace" font-size="19" font-weight="700" fill="#57d977">PROOF LEDGER</text>
+  <text x="812" y="252" font-family="ui-monospace, Consolas, monospace" font-size="14" fill="#aab8c4">Kulisch accumulation</text>
+  <text x="812" y="282" font-family="ui-monospace, Consolas, monospace" font-size="26" font-weight="700" fill="#e8eef4">err = 0.0</text>
+  <text x="812" y="306" font-family="ui-monospace, Consolas, monospace" font-size="13" fill="#62727f">kills the 3.8e-05 naive fp32 error</text>
+  <text x="812" y="342" font-family="ui-monospace, Consolas, monospace" font-size="14" fill="#aab8c4">Freivalds audit</text>
+  <text x="812" y="370" font-family="ui-monospace, Consolas, monospace" font-size="20" font-weight="700" fill="#e8eef4">1000/1000 · 0/1000</text>
+  <text x="812" y="394" font-family="ui-monospace, Consolas, monospace" font-size="13" fill="#62727f">honest accepted · forgeries caught</text>
+  <text x="812" y="430" font-family="ui-monospace, Consolas, monospace" font-size="14" fill="#aab8c4">every number lives in</text>
+  <text x="812" y="458" font-family="ui-monospace, Consolas, monospace" font-size="20" font-weight="700" fill="#e8eef4">docs/VERIFIED.md</text>
+  <text x="812" y="482" font-family="ui-monospace, Consolas, monospace" font-size="13" fill="#62727f">with its command and its limits</text>
+
+  <text x="60" y="552" font-family="ui-monospace, Consolas, monospace" font-size="15" fill="#8fa3b3">Nothing is claimed without a run: parity, ratios and error bounds are deterministic; timings are not.</text>
+  <text x="60" y="580" font-family="ui-monospace, Consolas, monospace" font-size="14" fill="#62727f">i7-7660U · 2 cores / 4 threads · no GPU · CI green (gcc + clang, ASAN/UBSAN)</text>
+</svg>

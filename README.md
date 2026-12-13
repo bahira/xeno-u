@@ -4,6 +4,8 @@ Exact pruning, lossless compression and algebraic verification for CPU inference
 
 ![CI](https://github.com/bahira/xeno-u/actions/workflows/ci.yml/badge.svg)
 
+![xeno-u overview](docs/readme-hero.svg)
+
 The idea in three lines: exact mathematical bounds (Parseval, BVH, box/ball, batched triangle) eliminate pages and neurons without ever changing the result; lossless BF16 codecs (`memcmp == 0`) shrink what remains; a proof ledger [`docs/VERIFIED.md`](docs/VERIFIED.md) records every exact output, its command and its limits. Anything not in it has not been verified.
 
 ## Quick start
@@ -15,6 +17,10 @@ gcc -O3 -march=native -ffp-contract=off -fopenmp -Wall -Wextra -Werror -std=c11 
 ```
 
 The full test (1M Attn × 524K FFN) takes a few minutes on 2 cores; `--quick` is the CI/ASAN configuration.
+
+![--quick run, real log lines](docs/readme-demo.gif)
+
+The animated demo replays the real `--quick` output (`docs/make_demo_gif.py` rebuilds it from those log lines).
 
 ## Files
 
