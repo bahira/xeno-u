@@ -62,6 +62,7 @@ Extension (agent, `docs/goal/codec-extra.md`), 18 tenseurs de plus, parite TRUE 
 - NLI MiniLM / distilbert SST-2 : 73.9-78.0 %. glublm-36m : 73.47 % sur 39.3M params.
 - Qwen2 embed : 76.79 % (exc 2.68 %, Shannon 66.08 %, re-verifie a la main) vs Qwen2.5 76.74 % : indistinguables.
 - Dispersion par couche sur Qwen2.5 `q_proj` : 80.01-85.45 % (couches 0/5/12/23), les couches extremes compressent le moins.
+- Arrondi BF16 des sources fp16 (opt-125m) : 1 374 145 / 1 574 400 elements (87.3 %) perdent des bits de mantisse a l'arrondi. Attention : la parite `memcmp` est prouvee sur les donnees arrondies BF16, pas sur les poids fp16 d'origine. Codec sur opt-125m embed : 76.39 % (exc 2.55 %, Shannon 65.87 %).
 
 ### 1d. Algebre exacte sur tenseurs reels (TOP-4/5)
 

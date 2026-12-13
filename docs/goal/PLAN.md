@@ -68,7 +68,7 @@ Datasets cached: glue, bounding/ag_news, wikitext, gsm8k, imdb, cifar10, emotion
 | 37 | Tail cases for every tensor shape seen | planned |
 | 38 | Codec determinism (same input twice) | planned |
 | 39 | Tied vs untied output projection (Qwen tied, Jeeves untied) | planned |
-| 40 | fp16 vs fp32 source rounding effect (opt-125m is fp16) | planned |
+| 40 | fp16 vs fp32 source rounding effect (opt-125m is fp16) | DONE (87.3% of elements lose mantissa bits at BF16 rounding; codec 76.39%) |
 | 41 | 1-D norm tensors through the codec | DONE (69.20%, exc 0, Parity=TRUE) |
 | 42 | Largest tensor (Qwen embed, 544 MB) full audit | planned |
 | 43 | Fused GEMV on Jeeves output projection | planned |
