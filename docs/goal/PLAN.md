@@ -41,7 +41,7 @@ Datasets cached: glue, bounding/ag_news, wikitext, gsm8k, imdb, cifar10, emotion
 | 15 | Per-layer ratio variance on Qwen (which layers compress best) | in flight (agent) |
 | 16 | Exception histogram per tensor type | in flight (agent) |
 | 17 | glublm-36m: smallest model, codec overhead vs payload | in flight (agent) |
-| 18 | Combined codec on BitNet (ternary structure + Top7) | planned |
+| 18 | Combined codec on BitNet (ternary structure + Top7) | DONE (Base-243 1 418 774 B beats the packed 2-bit 1 638 400 B by 1.15x; Top7 9 011 200 B) |
 | 19 | FOULEK H(E,M) context audit on real text tokens (cached datasets) | planned |
 | 20 | Tail exactness (N not multiple of 8) on a real tensor slice | DONE (N=331773, Parity=TRUE, 78.23%) |
 | 21 | Freivalds on a tampered real matrix | DONE (0/1000 forged accepted) |
@@ -55,7 +55,7 @@ Datasets cached: glue, bounding/ag_news, wikitext, gsm8k, imdb, cifar10, emotion
 | # | Item | Status |
 |---|---|---|
 | 26 | Qwen3.8-2B-Distill GGUF bench | planned |
-| 27 | Bitnet-Llama-105M: second ternary source | planned |
+| 27 | Bitnet-Llama-105M: second ternary source | DONE (NOT ternary: F32 dense, 0.0007% zeros; codec 76.4-80.2%) |
 | 28 | SVD rank spectrum of real embedding matrices (what rank-32 captures) | planned |
 | 29 | Spectral pruning rank choice per model (32/48/64) | planned |
 | 30 | Query-parallel on a second model's output projection | planned |
@@ -75,7 +75,7 @@ Datasets cached: glue, bounding/ag_news, wikitext, gsm8k, imdb, cifar10, emotion
 | 44 | Row-norm heavy-tail analysis of real weights | planned |
 | 45 | Codec block-size sweep (needs a code change) | planned |
 | 46 | Exception-budget fallback prototype (needs a code change) | planned |
-| 47 | BitNet ternary pruning with zero blocks | planned |
+| 47 | BitNet ternary pruning with zero blocks | DONE (zero structure does not help pruning; eval 52.713% reproduced) |
 | 48 | Freivalds on one random real matrix per model | planned |
 | 49 | Final real-model report merging all agent files | planned |
 | 50 | Final "needs GPU / bigger machine" list in docs/goal/blocked.md | planned |
