@@ -1235,6 +1235,43 @@ static int run_real_weights(const char *path, uint32_t V, uint32_t D) {
     double ms_qpar = (now_ms() - tq0) / nq;
     printf("  Spectral-32D query-par : %6.3f ms/tok (%7.1f tok/s) | %5.2fx | argmax mismatches=%u/%d\n",
            ms_qpar, 1000.0 / ms_qpar, ms_dense / ms_qpar, qp_miss, nq);
+    if (nq >= 16) {
+        uint32_t b16_ids[16]; float b16_sc[16];
+        double tb0 = now_ms();
+        dense_batch16_argmax(&idx, Q, b16_ids, b16_sc);
+        double ms_b16 = (now_ms() - tb0) / 16.0;
+        printf("  Dense Batch-16 GEMM    : %6.3f ms/tok (%7.1f tok/s) | qpar spectral vs B16: %5.2fx\n",
+               ms_b16, 1000.0 / ms_b16, ms_b16 / ms_qpar);
+    }
+#endif
+#ifdef XENO_EXPERIMENT_UNION
+    /* Optimistic batch-pruning probe: with the EXACT dense maxima as thresholds, how many
+     * rows can be pruned for ALL 16 queries at once? (oracle threshold = upper limit) */
+    {
+        SpecQuery qs[16];
+        for (int b = 0; b < 16; b++) prepare_query(&idx, Q + (size_t)b * D, &qs[b]);
+        uint64_t rows_all = 0;
+        double tu0 = now_ms();
+        for (uint32_t r = 0; r < V; r++) {
+            int all = 1;
+            for (int b = 0; b < 16; b++) {
+                const SpecQuery *q = &qs[b];
+                int32_t ru = dot_u8s8_32(idx.u_row_u8 + (size_t)r * R_SUB, q->tq) - 128 * q->tsum;
+                double rub = (double)ru * (double)idx.u_row_s[r] * (double)q->tsc
+                    + 0.5 * (double)idx.u_row_s[r] * (double)(abs(q->tsum_p) + abs(q->tsum_n)) * (double)q->tsc
+                    + (double)idx.u_row_s[r] * 127.0 * (double)q->q_u_err_sum
+                    + (double)idx.r_row_norm[r] * (double)q->x_perp_norm
+                    + (double)idx.r_orth_eps[r] * (double)q->t_norm
+                    + (idx.bias ? (double)idx.bias[r] : 0.0) + VH_EPS;
+                if (rub >= (double)ref_sc[b]) { all = 0; break; }
+            }
+            if (all) rows_all++;
+        }
+        double ms_union = now_ms() - tu0;
+        printf("  Oracle union probe     : %.3f ms | rows prunable for ALL 16 queries: %llu/%u (%.2f%%)\n",
+               ms_union, (unsigned long long)rows_all, V, 100.0 * (double)rows_all / (double)V);
+        for (int b = 0; b < 16; b++) free_query(&qs[b]);
+    }
 #endif
 
     free(W); free(Q); free(logits); free(ref_id); free(ref_sc);

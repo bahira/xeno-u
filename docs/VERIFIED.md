@@ -201,6 +201,7 @@ mediane 1.31x | 12 runs sur 13 > 1 | argmax mismatches = 0/16 dans chaque run
 ```
 
 - C'est le premier regime ou le pruning spectral bat le dense sur poids reels (sequentiel : 0.27x-0.85x, §7b).
+- Gain uniquement contre le dense **B=1** : contre le Dense Batch-16 GEMM, le meilleur chemin spectral perd de 4 a 5x (`0.20x-0.25x`). Le pruning spectral n'est competitif qu'en decodage mono-requete ; en prefill batché le dense B16 reste 4-5x plus rapide.
 - Le gain vient de l'usage des threads, pas du pruning : `eval` reste 61.688 %.
 - Tres bruyant (0.51x sous forte charge) : a lire comme une distribution, pas un chiffre unique.
 - Laisse derriere le define (comportement par defaut inchange) tant qu'une vraie boucle d'inference ne batche pas 16 requetes.

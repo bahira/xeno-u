@@ -61,6 +61,43 @@ gain comes from using the machine's threads, not from tighter pruning: `eval` is
 a single number. Left behind the define (default behavior unchanged) until an inference
 loop actually batches 16 queries.
 
+Important qualification (same session): the 1.31x is against Dense B=1. Against the
+Dense Batch-16 GEMM the best spectral path LOSES by 4-5x:
+
+```
+Dense Batch-16 GEMM    : 14.6-18.9 ms/tok (52.8-68.7 tok/s) | qpar spectral vs B16: 0.20x-0.25x
+```
+
+So spectral pruning is competitive only for single-query decoding; for batched work
+(prefill) the dense B16 path is 4-5x faster.
+
+## Attempt 4: batch-level (union) pruning probe
+
+Hypothesis: prune a row for the whole 16-query batch when it cannot win for ANY query,
+then run the dense B16 GEMM only on survivors. First measure the optimistic ceiling: with
+the EXACT dense maxima as thresholds (oracle), how many rows are prunable for all 16?
+
+```
+Oracle union probe : 30-36 ms | rows prunable for ALL 16 queries: 13402/151936 (8.82%)
+```
+
+Verdict: REJECTED. Even with oracle thresholds only 8.82% of rows are prunable for the
+whole batch, and the probe itself costs 30-36 ms while the B16 GEMM it would speed up is
+~235 ms total for 16 queries: the saving (8.82% of 235 ~ 21 ms) is below the probe cost,
+before counting that real thresholds are weaker than oracle. The union of 16 queries is
+too wide for batch pruning on this data.
+
+## Thread scaling of the query-parallel path
+
+Measured with `OMP_NUM_THREADS` = 1, 2, 4 (3 runs each, full log in
+`docs/goal/querypar-scaling.log`): medians 0.85x / 0.72x / 0.92x.
+
+Verdict: INCONCLUSIVE. The 1-thread median matches the sequential path (0.85x), which is
+expected, but the medians do not rise cleanly with threads: the machine is loaded and the
+dense baseline also uses the same thread count. The 13-run set at default settings
+(median 1.31x) remains the strongest evidence; this run neither confirms nor refutes it
+and is not cherry-picked.
+
 ## Ceiling check (why a 1000x gain is not claimable)
 
 - Dense Qwen2.5-0.5B fp32: 3.84 tok/s (VERIFIED.md §5). 1000x = 3840 tok/s on a 2-core

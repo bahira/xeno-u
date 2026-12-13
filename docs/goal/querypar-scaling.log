@@ -1,0 +1,14 @@
+# query-par scaling raw runs (OMP_NUM_THREADS forced)
+
+Each line: ratio vs the dense B=1 baseline measured in the same process (which also
+changes with OMP_NUM_THREADS), 3 runs per thread count.
+
+threads=1 : 0.85x || 0.84x || 1.44x
+threads=2 : 0.58x || 1.21x || 0.72x
+threads=4 : 0.92x || 0.82x || 1.32x
+
+Verdict: INCONCLUSIVE. The 1-thread median (0.85x) matches the sequential path, and the
+medians rise with threads only weakly (0.85 / 0.72 / 0.92), drowned in noise on this
+2-core machine. The earlier 13-run set at default settings (median 1.31x) is the strongest
+evidence for the qpar gain; this scaling run does not confirm it cleanly and is kept as-is
+rather than cherry-picked.
