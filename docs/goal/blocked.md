@@ -10,7 +10,7 @@ repo has a verdict in `docs/VERIFIED.md`.
 | ASAN/UBSAN locally | UNVERIFIABLE locally | MinGW has no libasan/libubsan | already covered by GitHub CI (ubuntu, gcc + clang) |
 | llama.cpp Q4 baseline | DONE | measured with `llama-bench` (VERIFIED.md §5) | - |
 | LiquidAI/LFM2.5-2.6B, Qwen3.5-2B, Qwen4-35B-A3B, gemma-4-E2B, opt-350m, laya | UNVERIFIABLE today | only metadata cached, weights absent; no download in this session | weights present in the HF cache (or an explicit download) |
-| GGUF models (Qwen3.5-0.8B, Qwen3.8-2B-Distill, Bitnet-Llama-105M) | BLOCKED | `llama-bench` exits 1 with no output on `Qwen3.5-0.8B-UD-Q4_K_XL.gguf` (GGUF version or architecture unsupported by the installed llama.cpp build); the Qwen3.8-2B-Distill numbers (0.55 pp13, 0.08 tg32) were measured under heavy CPU load and are unreliable | an updated llama.cpp build, and an idle machine |
+| GGUF models (Qwen3.5-0.8B, Qwen3.8-2B-Distill, Bitnet-Llama-105M) | BLOCKED on the CPU path | the Qwen3.8-2B GGUF now measures cleanly on the Vulkan (Intel iGPU) backend (pp512 17.26 t/s, tg128 2.59 t/s; `docs/goal/gguf-qwen38.md`), replacing the old under-load numbers; but `llama-bench` still produces nothing on CPU alone (`-dev CPU` rejected, `-ngl 0` exit 1). `Qwen3.5-0.8B-UD-Q4_K_XL.gguf` still exits 1 | an updated llama.cpp build with a working CPU backend |
 | Codec-extra agent (whisper/NLI/distilbert/Qwen2 vs 2.5) | DONE | relaunched; report in `docs/goal/codec-extra.md` (all tensors parity exact; whisper measured from the hand-parsed CTranslate2 dumps) | - |
 
 ## Needs a GPU / a bigger machine (item #50)

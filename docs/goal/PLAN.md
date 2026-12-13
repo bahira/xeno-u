@@ -58,9 +58,9 @@ Datasets cached: glue, bounding/ag_news, wikitext, gsm8k, imdb, cifar10, emotion
 | 12 | NLI MiniLM cross-encoder tensors through the codec | DONE (66.35-67.27% on 3 tensors, parity exact; codec-extra.md) |
 | 13 | distilbert SST-2 head: codec + algebra | DONE (65.50-66.60% on 3 tensors + head 66.24%, parity exact; tiny biases > 100%; codec-extra.md) |
 | 14 | Qwen2-0.5B vs Qwen2.5-0.5B same-size comparison | DONE (embed 66.39 vs 66.41%, q_proj 67.59 vs 67.78%; codec-extra.md) |
-| 15 | Per-layer ratio variance on Qwen (which layers compress best) | in flight (agent) |
-| 16 | Exception histogram per tensor type | in flight (agent) |
-| 17 | glublm-36m: smallest model, codec overhead vs payload | in flight (agent) |
+| 15 | Per-layer ratio variance on Qwen (which layers compress best) | DONE (q_proj: min 66.91% L1, max 68.22% L16, spread 1.32 pt, std 0.40; codec-stats.md) |
+| 16 | Exception histogram per tensor type | DONE (0.019-0.077% of weights; 3 B per exception, XenoV7Exc packed; codec-stats.md) |
+| 17 | glublm-36m: smallest model, codec overhead vs payload | DONE (ONNX uint8 only: 100-104% raw, 65.7-66.1% dequantized bf16; a 640-weight norm = 1325%; codec-stats.md) |
 | 18 | Combined codec on BitNet (ternary structure + Top7) | DONE (Base-243 1 418 774 B beats the packed 2-bit 1 638 400 B by 1.15x; Top7 9 011 200 B) |
 | 19 | FOULEK H(E,M) context audit on real text tokens (cached datasets) | DONE (split gap ~4 b/token on real text vs 0.088 b/w on Gaussian weights) |
 | 20 | Tail exactness (N not multiple of 8) on a real tensor slice | DONE (N=331773, Parity=TRUE, 78.23%) |
@@ -74,16 +74,16 @@ Datasets cached: glue, bounding/ag_news, wikitext, gsm8k, imdb, cifar10, emotion
 
 | # | Item | Status |
 |---|---|---|
-| 26 | Qwen3.8-2B-Distill GGUF bench | planned |
+| 26 | Qwen3.8-2B-Distill GGUF bench | DONE on Vulkan (pp512 17.26 t/s, tg128 2.59 t/s); CPU path still blocked (gguf-qwen38.md) |
 | 27 | Bitnet-Llama-105M: second ternary source | DONE (NOT ternary: F32 dense, 0.0007% zeros; codec 76.4-80.2%) |
 | 28 | SVD rank spectrum of real embedding matrices (what rank-32 captures) | DONE (rank-32 = 24.05% energy; 90% needs rank 713; q_proj 84.04%) |
 | 29 | Spectral pruning rank choice per model (32/48/64) | DONE (rank 48/64 add only +2.2/+4.3 pts on the embedding; per-tensor rank justified) |
 | 30 | Query-parallel on a second model's output projection | DONE (BitNet median 1.17x, Qwen median 1.79x, 0/16 mismatches; top50.md) |
-| 31 | Dense B16 vs spectral qpar on BitNet head | planned |
-| 32 | Codec + pruning combined: bytes read after pruning vs codec size | planned |
+| 31 | Dense B16 vs spectral qpar on BitNet head | DONE (already in qpar-more.md: median 0.39x BitNet / 0.27x Qwen vs B16, best case 0.53x) |
+| 32 | Codec + pruning combined: bytes read after pruning vs codec size | DONE (exact C survivor dump: 61.688%; 16 queries = 9.86x dense bytes, union floor 0.97x; codec-pruning.md) |
 | 33 | Shannon-gap ranking across models | planned |
 | 34 | Exception histogram per architecture | planned |
-| 35 | Kulisch on attention outputs of a real forward | planned |
+| 35 | Kulisch on attention outputs of a real forward | DONE (o_proj 100% of f32 dots wrong, q·k 100%; max abs 8.3e-06 / 2.0e-03; exact ref 0 mismatches vs Fraction; kulisch-attn.md) |
 | 36 | Freivalds on every layer of one model | DONE (24 layers x 64 trials: honest 1536/1536, forged 0/1536; top50.md) |
 | 37 | Tail cases for every tensor shape seen | planned |
 | 38 | Codec determinism (same input twice) | DONE (payload + exceptions byte-identical, roundtrip exact; top50.md) |
@@ -96,8 +96,8 @@ Datasets cached: glue, bounding/ag_news, wikitext, gsm8k, imdb, cifar10, emotion
 | 45 | Codec block-size sweep (needs a code change) | planned |
 | 46 | Exception-budget fallback prototype (needs a code change) | planned |
 | 47 | BitNet ternary pruning with zero blocks | DONE (zero structure does not help pruning; eval 52.713% reproduced) |
-| 48 | Freivalds on one random real matrix per model | planned |
-| 49 | Final real-model report merging all agent files | planned |
+| 48 | Freivalds on one random real matrix per model | DONE (BitNet 8/8, Jeeves 32/32, Qwen 32/32 honest; 0 forged; freivalds-models.md) |
+| 49 | Final real-model report merging all agent files | DONE (docs/goal/FINAL-REPORT.md) |
 | 50 | Final "needs GPU / bigger machine" list in docs/goal/blocked.md | DONE (blocked.md section) |
 
 ## Machine limits respected by design
