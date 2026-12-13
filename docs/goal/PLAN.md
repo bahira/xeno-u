@@ -56,8 +56,8 @@ Datasets cached: glue, bounding/ag_news, wikitext, gsm8k, imdb, cifar10, emotion
 |---|---|---|
 | 26 | Qwen3.8-2B-Distill GGUF bench | planned |
 | 27 | Bitnet-Llama-105M: second ternary source | DONE (NOT ternary: F32 dense, 0.0007% zeros; codec 76.4-80.2%) |
-| 28 | SVD rank spectrum of real embedding matrices (what rank-32 captures) | planned |
-| 29 | Spectral pruning rank choice per model (32/48/64) | planned |
+| 28 | SVD rank spectrum of real embedding matrices (what rank-32 captures) | DONE (rank-32 = 24.05% energy; 90% needs rank 713; q_proj 84.04%) |
+| 29 | Spectral pruning rank choice per model (32/48/64) | DONE (rank 48/64 add only +2.2/+4.3 pts on the embedding; per-tensor rank justified) |
 | 30 | Query-parallel on a second model's output projection | planned |
 | 31 | Dense B16 vs spectral qpar on BitNet head | planned |
 | 32 | Codec + pruning combined: bytes read after pruning vs codec size | planned |
@@ -72,7 +72,7 @@ Datasets cached: glue, bounding/ag_news, wikitext, gsm8k, imdb, cifar10, emotion
 | 41 | 1-D norm tensors through the codec | DONE (69.20%, exc 0, Parity=TRUE) |
 | 42 | Largest tensor (Qwen embed, 544 MB) full audit | planned |
 | 43 | Fused GEMV on Jeeves output projection | planned |
-| 44 | Row-norm heavy-tail analysis of real weights | planned |
+| 44 | Row-norm heavy-tail analysis of real weights | DONE (unimodal, CV 13%, excess kurtosis 1.04: not heavy-tailed) |
 | 45 | Codec block-size sweep (needs a code change) | planned |
 | 46 | Exception-budget fallback prototype (needs a code change) | planned |
 | 47 | BitNet ternary pruning with zero blocks | DONE (zero structure does not help pruning; eval 52.713% reproduced) |
