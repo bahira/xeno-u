@@ -189,6 +189,23 @@ eval=61.688% et misses=0/16 identiques dans les 4 runs
 - Les ratios `x` sont bruyants : la baseline dense elle-meme oscille de 9 a 82 ms/tok entre runs. A lire comme un ordre de grandeur, pas une mesure.
 - Conclusion honnete : data-dependent et defavorable ici. Un gain exigerait des bornes beaucoup plus serrees (plus de dimensions spectrales) sans payer la traversee, ce qui n'est pas demontre sur ce noeud.
 
+### 7c. Query-parallel spectral pruning (`-DXENO_EXPERIMENT_QPAR`)
+
+Le dense utilise 4 threads OpenMP ; le spectral sequentiel traitait les 16 requetes une a une sur 1 thread. Les requetes sont independantes, donc les repartir sur les threads est exact par construction. Le bloc ajoute derriere le define re-execute les memes 16 requetes en `#pragma omp parallel for schedule(dynamic,1)` et compare chaque id au dense.
+
+13 repetitions sur le vrai lm_head :
+
+```
+0.51x / 1.01x / 1.07x / 1.17x / 1.22x / 1.27x / 1.31x / 1.48x / 1.49x / 1.69x / 3.21x / 3.39x / 4.13x
+mediane 1.31x | 12 runs sur 13 > 1 | argmax mismatches = 0/16 dans chaque run
+```
+
+- C'est le premier regime ou le pruning spectral bat le dense sur poids reels (sequentiel : 0.27x-0.85x, §7b).
+- Le gain vient de l'usage des threads, pas du pruning : `eval` reste 61.688 %.
+- Tres bruyant (0.51x sous forte charge) : a lire comme une distribution, pas un chiffre unique.
+- Laisse derriere le define (comportement par defaut inchange) tant qu'une vraie boucle d'inference ne batche pas 16 requetes.
+- Deux autres essais rejetes par la mesure sont documentes dans `docs/goal/BREAKTHROUGH.md` : leaf batche 8 lignes (`eval` 61.7 % -> 158 %, pire) et best-first au niveau feuille (`eval` inchange, plus lent).
+
 ## 4/7. Ce qui n'est PAS vérifié ici
 
 - **ASAN/UBSAN** : impossible en local (MinGW n'a pas libasan/libubsan). Branché en CI (`ci.yml`) et dans les notebooks Colab. Le `rc = 0` du log AI Studio n'est pas re-vérifié localement.
