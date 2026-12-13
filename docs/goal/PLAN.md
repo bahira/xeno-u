@@ -81,8 +81,8 @@ Datasets cached: glue, bounding/ag_news, wikitext, gsm8k, imdb, cifar10, emotion
 | 30 | Query-parallel on a second model's output projection | DONE (BitNet median 1.17x, Qwen median 1.79x, 0/16 mismatches; top50.md) |
 | 31 | Dense B16 vs spectral qpar on BitNet head | DONE (already in qpar-more.md: median 0.39x BitNet / 0.27x Qwen vs B16, best case 0.53x) |
 | 32 | Codec + pruning combined: bytes read after pruning vs codec size | DONE (exact C survivor dump: 61.688%; 16 queries = 9.86x dense bytes, union floor 0.97x; codec-pruning.md) |
-| 33 | Shannon-gap ranking across models | planned |
-| 34 | Exception histogram per architecture | planned |
+| 33 | Shannon-gap ranking across models | DONE (v7 codec 0.13-0.35 pt above Shannon for all 4 models; Top7-3Bit gaps 10-17 pt; shannon-gap.md) |
+| 34 | Exception histogram per architecture | DONE (0.014-0.077% of weights on 5 architectures, norms 0; all blocks v7e4 but 3 raw; exception-hist.md) |
 | 35 | Kulisch on attention outputs of a real forward | DONE (o_proj 100% of f32 dots wrong, q·k 100%; max abs 8.3e-06 / 2.0e-03; exact ref 0 mismatches vs Fraction; kulisch-attn.md) |
 | 36 | Freivalds on every layer of one model | DONE (24 layers x 64 trials: honest 1536/1536, forged 0/1536; top50.md) |
 | 37 | Tail cases for every tensor shape seen | planned |
