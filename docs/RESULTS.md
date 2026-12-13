@@ -56,7 +56,8 @@ exact dot products (tested with `1e18 + π − 1e18`, which restitutes π with e
 | Measurement | Result | Source |
 |---|---|---|
 | Top7-3Bit, synthetic Gaussian, N = 1048581 | 74.60% of BF16, exc = 20461, parity TRUE | §1 |
-| Top7-3Bit, real Qwen `lm_head` (136 134 656 el.) | 76.74% of BF16 (−23.3%), exc 2.66%, parity TRUE | §1b |
+| Top7-3Bit, real Qwen output projection (embed_tokens, tied) | 76.74% of BF16 (−23.3%), exc 2.66%, parity TRUE | §1b |
+| Top7-3Bit cross-architecture (4 models, 32 tensors) | parity 32/32; worst case 106.54% (distilgpt2 c_proj, 12.60% exceptions) | §1c |
 | Shannon bound on same weights | 66.12% | §1b |
 | Split vs joint context bound | 65.78% (10.525 b/w) vs 65.23% (10.437 b/w), gain −0.088 b/w | §2 |
 | FOULEK-WAVE φ16, 8.00 MiB | 2.14 MiB (26.80%, 3.73x), `memcmp == 0` | §2 |

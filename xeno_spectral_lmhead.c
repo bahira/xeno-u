@@ -584,7 +584,7 @@ static int build_lm_head(const float *W_in, const float *bias_in, uint32_t V, ui
         uint32_t r = (uint32_t)ri;
         float sw = tmp_w_sc[r];
         const uint8_t *wr = tmp_w_u8 + (size_t)r * d_pad;
-        float wf[2048];
+        float wf[d_pad];
         for (uint32_t d = 0; d < D; d++) wf[d] = (float)((int)wr[d] - 128) * sw;
         for (uint32_t d = D; d < d_pad; d++) wf[d] = 0.0f;
         float *ur = u_flt_raw + (size_t)r * R_SUB;
@@ -693,7 +693,7 @@ static int build_lm_head(const float *W_in, const float *bias_in, uint32_t V, ui
         }
 
         /* Exact residual R_r and orthogonality residual V_sub * R_r */
-        float wf[2048], rf[2048];
+        float wf[d_pad], rf[d_pad];
         const uint8_t *wr = out->w_u8 + (size_t)r * d_pad;
         float sw = out->w_scales[r];
         for (uint32_t d = 0; d < D; d++) wf[d] = (float)((int)wr[d] - 128) * sw;

@@ -8,7 +8,9 @@ repo has a verdict in `docs/VERIFIED.md`.
 | CUDA kernel `sm_75` | UNVERIFIABLE | no GPU / nvcc on this machine | a Colab T4 run of `notebooks/qwen4_xeno_colab_t4.ipynb` |
 | `v6 tANS`, `XENO-LOCAL-KRR`, `XENO-SYNAPSE-LORA`, MPPI, Heston, CRISPR, GIGA-1B/BITBUCKET, Plato's Key, Kokoro, SCHRODINGER-FLOW, NetLSD, zram telemetry | UNVERIFIABLE | only exist as claims in the AI Studio logs; no source was provided | Bahira sends the AI Studio source of one block |
 | ASAN/UBSAN locally | UNVERIFIABLE locally | MinGW has no libasan/libubsan | already covered by GitHub CI (ubuntu, gcc + clang) |
-| llama.cpp Q4 baseline | BLOCKED ON RUN | `llama-cli` run was backgrounded and has not produced output yet | completion of shell `sh_26c3a256b001mx8rf81xK337bR`, or rerun |
+| llama.cpp Q4 baseline | DONE | measured with `llama-bench` (VERIFIED.md §5) | - |
+| LiquidAI/LFM2.5-2.6B, Qwen3.5-2B, Qwen4-35B-A3B, gemma-4-E2B, opt-350m, laya | UNVERIFIABLE today | only metadata cached, weights absent; no download in this session | weights present in the HF cache (or an explicit download) |
+| GGUF models (Qwen3.5-0.8B, Qwen3.8-2B-Distill, Bitnet-Llama-105M) | STRETCH | weights present but need llama.cpp/GGUF tooling for tensor extraction | a GGUF reader
 
 Rule: an item leaves this table only with a cited output (log line, file, or command
 result), never because the text around it changed.

@@ -34,7 +34,8 @@ The full test (1M Attn × 524K FFN) takes a few minutes on 2 cores; `--quick` is
 |---|---|---|
 | OMEGA 1M × 524K: parity vs dense | Att_open 525/66826 (0.79 %), err 8.3e-07 · FFN 543/34185 (1.59 %), err 5.4e-06 | exact |
 | Consolidated `--quick` / FULL | `ALL_PASS_BIT_EXACT`, same errors (8.345e-07 / 5.424e-06) | exact |
-| Top7-3Bit on real Qwen lm_head | 76.74 % of BF16, bit-exact over 136M weights | lossless |
+| Top7-3Bit on real Qwen output projection (embed_tokens, tied) | 76.74 % of BF16, bit-exact over 136M weights | lossless |
+| Top7-3Bit cross-architecture (4 models, 32 tensors) | parity 32/32; 76–86 % typical; worst 106.54 % (distilgpt2 c_proj, dense exceptions) | lossless, ratio data-dependent |
 | FOULEK-WAVE / Base-243 / FWHT-Q2 | 26.80 % · 3.32 % · MSE ÷ 17.53 | 2 lossless, 1 lossy |
 | Fused GEMV vs raw BF16 | 1T: 1.63× slower · 4T: 0.89× (11 % faster) | marginal |
 | Qwen2.5-0.5B fp32 CPU (baseline) | 3.84 tok/s decode, 0.695 s prefill | reference |

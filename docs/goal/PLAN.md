@@ -1,36 +1,93 @@
-# GOAL: maximize measured speedup (x1000 is not claimable)
+# GOAL: MUST-HAVE experiments on the models already on this machine
 
-Objective, stated honestly: push real-workload performance as far as measurements allow
-and document every attempt. A 1000x gain is not achievable on this node for a dense model
-(the memory-bound ceiling is already reached, see VERIFIED.md §5), so the goal is defined
-as: find the largest *measured* improvement, or prove there is none. No number is
-published without a run behind it.
+Objective: extract every inédit/innovant/précurseur result possible from what is already
+downloaded, respecting the machine (i7-7660U: 2 cores / 4 threads, 16 GB RAM, Windows,
+MinGW GCC 15.2.0, AVX2, no GPU/CUDA, no clang locally). An item counts only when a run
+backs its number. Parity, ratios and errors are deterministic; timings are noisy.
 
-## Milestones
+## Inventory (what is really on disk)
 
-| # | Milestone | Done when | Type |
-|---|---|---|---|
-| B1 | Spectral pruning leaf cost | rows scored in 8-row AVX2 batches instead of one at a time; parity exact (`misses=0`); ratio measured before/after on the real lm_head | breakthrough attempt |
-| B2 | Fused GEMV exception path | measure where the fused path loses; vectorize if a run shows it pays | breakthrough attempt |
-| B3 | End-to-end check | whether any candidate beats the dense baseline on real weights, with exact numbers | verdict |
-| B4 | Report | `docs/goal/BREAKTHROUGH.md` with every attempt, its run, and its verdict | housekeeping |
+Weights downloaded (HF cache): Qwen2.5-0.5B, Qwen2.5-0.5B-Instruct, Qwen2-0.5B-Instruct,
+microsoft/bitnet-b1.58-2B-4T (real ternary), Jeeves-Small-95M (D=576), opt-125m,
+distilgpt2, faster-whisper-small, nli-MiniLM2-L6-H768, distilbert-sst2, glublm-36m,
+Qwen3.5-0.8B-GGUF, Qwen3.8-2B-Distill-GGUF, Bitnet-Llama-105M.
+Metadata only (weights absent, nothing downloaded): LiquidAI/LFM2.5-2.6B (the "LiquidLM"
+check), Qwen3.5-2B, Qwen4-35B-A3B, gemma-4-E2B, opt-350m, laya.
+Datasets cached: glue, bounding/ag_news, wikitext, gsm8k, imdb, cifar10, emotions, and more.
 
-Rule: a milestone is "done" only when its number comes from a run in this session.
+## TOP 10
+
+| # | Item | Status |
+|---|---|---|
+| 1 | BitNet-1.58-2B: real ternary codec (Base-243, Top7-3Bit, parity) | DONE (68.75% flat with 0 exc; zero fraction 42.21%; Base-243 = 9.14x, not 30x) |
+| 2 | Codec matrix across architectures, 32 tensors | DONE (parity 32/32; worst 106.54%) |
+| 3 | Shannon bound per tensor on the matrix | DONE (gap exception-driven) |
+| 4 | Freivalds F(2^61-1) on real weight matrices | in flight (agent) |
+| 5 | Kulisch exact dot on real rows vs fp32 | in flight (agent) |
+| 6 | OMEGA pruning on BitNet ternary weights | pending |
+| 7 | BitNet zero-block census | DONE (42.21% zeros, 2.448% all-zero blocks) |
+| 8 | Query-parallel spectral pruning | DONE (median 1.31x vs B=1) |
+| 9 | 17 GB exact search with a 34 MB index | DONE (504x) |
+| 10 | Jeeves-Small-95M direct codec run | DONE (75.9-78.2%, parity TRUE) |
+
+## TOP 25
+
+| # | Item | Status |
+|---|---|---|
+| 11 | whisper-small encoder tensors through the codec | in flight (agent) |
+| 12 | NLI MiniLM cross-encoder tensors through the codec | in flight (agent) |
+| 13 | distilbert SST-2 head: codec + algebra | in flight (agent) |
+| 14 | Qwen2-0.5B vs Qwen2.5-0.5B same-size comparison | in flight (agent) |
+| 15 | Per-layer ratio variance on Qwen (which layers compress best) | in flight (agent) |
+| 16 | Exception histogram per tensor type | in flight (agent) |
+| 17 | glublm-36m: smallest model, codec overhead vs payload | in flight (agent) |
+| 18 | Combined codec on BitNet (ternary structure + Top7) | planned |
+| 19 | FOULEK H(E,M) context audit on real text tokens (cached datasets) | planned |
+| 20 | Tail exactness (N not multiple of 8) on a real tensor slice | DONE (N=331773, Parity=TRUE, 78.23%) |
+| 21 | Freivalds on a tampered real matrix | in flight (agent) |
+| 22 | Kulisch throughput vs naive fp32 sum | in flight (agent) |
+| 23 | GGUF Qwen3.5-0.8B Q4 baseline via llama-bench | planned |
+| 24 | Determinism: same tensor twice -> identical bytes | DONE (identical output lines) |
+| 25 | RESULTS.md real-model section | pending the runs |
+
+## TOP 50
+
+| # | Item | Status |
+|---|---|---|
+| 26 | Qwen3.8-2B-Distill GGUF bench | planned |
+| 27 | Bitnet-Llama-105M: second ternary source | planned |
+| 28 | SVD rank spectrum of real embedding matrices (what rank-32 captures) | planned |
+| 29 | Spectral pruning rank choice per model (32/48/64) | planned |
+| 30 | Query-parallel on a second model's output projection | planned |
+| 31 | Dense B16 vs spectral qpar on BitNet head | planned |
+| 32 | Codec + pruning combined: bytes read after pruning vs codec size | planned |
+| 33 | Shannon-gap ranking across models | planned |
+| 34 | Exception histogram per architecture | planned |
+| 35 | Kulisch on attention outputs of a real forward | planned |
+| 36 | Freivalds on every layer of one model | planned |
+| 37 | Tail cases for every tensor shape seen | planned |
+| 38 | Codec determinism (same input twice) | planned |
+| 39 | Tied vs untied output projection (Qwen tied, Jeeves untied) | planned |
+| 40 | fp16 vs fp32 source rounding effect (opt-125m is fp16) | planned |
+| 41 | 1-D norm tensors through the codec | DONE (69.20%, exc 0, Parity=TRUE) |
+| 42 | Largest tensor (Qwen embed, 544 MB) full audit | planned |
+| 43 | Fused GEMV on Jeeves output projection | planned |
+| 44 | Row-norm heavy-tail analysis of real weights | planned |
+| 45 | Codec block-size sweep (needs a code change) | planned |
+| 46 | Exception-budget fallback prototype (needs a code change) | planned |
+| 47 | BitNet ternary pruning with zero blocks | planned |
+| 48 | Freivalds on one random real matrix per model | planned |
+| 49 | Final real-model report merging all agent files | planned |
+| 50 | Final "needs GPU / bigger machine" list in docs/goal/blocked.md | planned |
+
+## Machine limits respected by design
+
+No GPU/CUDA (nothing here requires it); 2 cores (timing items run alone, parallel agents
+do correctness-bound work: parity, ratios, errors); 16 GB RAM (largest model 1.12 GB, no
+model loaded twice); no downloads (only the HF cache).
 
 ## Ledger
 
-- [x] B1 (issue #18) batched leaf: REJECTED (eval 61.7% -> 158%, ratio worse); reverted
-- [x] B2 (issue #19) fused GEMV: no new run this session; last measured 0.89x-7.24x at 4T, load-dependent (VERIFIED.md §7)
-- [x] B3 (issue #20) verdict: no candidate beats the dense baseline on real weights (VERIFIED.md §7b)
-- [x] B4 (issue #21) report: docs/goal/BREAKTHROUGH.md
-- [x] Round 2, attempt 2: best-first leaf REJECTED (eval unchanged 61.688%, ratio 0.44x-0.70x); reverted
-- [x] Round 2, attempt 3: query-parallel spectral ACCEPTED, median 1.31x over 13 runs, argmax mismatches 0/16
-- [ ] Round 2, follow-up: use query-parallel by default once a batched inference loop exists
-
-## Known ceiling (why x1000 is not claimable)
-
-Qwen2.5-0.5B fp32 decodes at 3.84 tok/s on this node (VERIFIED.md §5). The dense path is
-memory-bound: the compressed codec path has a ~1.8 tok/s ceiling because decompression is
-slower than reading BF16. A 1000x gain would need ~3840 tok/s, i.e. far beyond the
-bandwidth of the machine. The real lever is exact pruning that skips work (OMEGA: 99%+
-of chunks pruned on synthetic data), not codec speed.
+- [ ] TOP 10: 5 done, 3 in flight, 2 pending
+- [ ] TOP 25: 6 in flight, rest planned
+- [ ] TOP 50: planned

@@ -31,7 +31,9 @@ Sortie :
 - `Freivalds=(1,0)` : `rᵀ(Wx) == (rᵀW)x` accepte le produit honnête et rejette une forgery d'un bit.
 - Limite : le test Freivalds est probabiliste (faux positif ≤ 1/|F| par vecteur), et il valide la cohérence algébrique du produit, pas la validité des données. `74.60 %` et `65.78 %` sont des mesures sur gaussien synthétique, pas des garanties.
 
-### 1b. Sur poids réels (Qwen2.5-0.5B, `lm_head` 151936 × 896, f32)
+### 1b. Sur poids reels (Qwen2.5-0.5B, projection de sortie liee = `embed_tokens` 151936 × 896, f32)
+
+Note de nommage : Qwen2.5-0.5B n'a PAS de `lm_head.weight` separe (embeddings lies, verifie dans le safetensors). Le tenseur teste ici est donc `model.embed_tokens.weight`, qui sert aussi de projection de sortie. Les docs plus anciennes qui disent "lm_head" designent ce meme tenseur.
 
 Le tenseur réel (544 Mo f32, extrait du Hub par HTTP Range) converti en BF16, puis passé au codec :
 
@@ -43,6 +45,31 @@ Le tenseur réel (544 Mo f32, extrait du Hub par HTTP Range) converti en BF16, p
 - `Parity=TRUE` sur 136 M éléments réels : la décompression est bit-exacte aussi hors données synthétiques.
 - `76.74 %` du BF16 (soit **-23.3 %** de RAM/VRAM) sur des poids réels : le chiffre `72 %` du log est dans cet ordre de grandeur. La borne de Shannon (66.12 %) montre qu'il reste ~10 points de marge à un codec parfait.
 - Limite : c'est un ratio de taille, pas un gain de vitesse ; et il dépend du tenseur (les embeddings/activations ne se compressent pas forcément pareil).
+- Bug réel trouvé en testant BitNet (D=2560) : `float wf[2048]` sur la pile débordait pour D_pad > 2048 (segfault 0xC0000005). Corrigé en VLA `wf[d_pad]` ; parité inchangée après le fix.
+
+### 1c. Matrice cross-architecture (TOP-2)
+
+32 tenseurs reels, 4 modeles, via `xeno_verify --weights` : Qwen2.5-0.5B (bf16), Jeeves-Small-95M (fp32, D=576), opt-125m (fp16), distilgpt2 (fp32). Rapport complet : `docs/goal/codec-matrix.md`.
+
+- **Parite bit-exacte sur 32/32 tenseurs** (`Parity=TRUE`, `[VERDICT] PASS`).
+- Meilleurs ratios : embeddings/lm_head (moyenne 76.3 %, exc 2.5 %) et projections MLP (77.9 %). Pires : projections d'attention (82-86 %), avec un cas extrême **distilgpt2 `c_proj` = 106.54 %** (exc 12.60 %, borne Shannon 70.08 %, re-verifie a la main) : le codec peut GROSSIR un tenseur a exceptions denses.
+- Le ratio est pilote par les exceptions : `ratio ~ (1.375 + 6*exc)/2` reproduit chaque mesure (2.66 % -> 76.74, 12.60 % -> 106.54) ; la borne de Shannon n'a pas de terme d'exception, d'ou l'ecart.
+- Limite : un seul tenseur par type et par modele (pas de dispersion par couche), et les sources fp32/fp16 passent par un arrondi BF16 avant codage : la parite est prouvee sur les donnees arrondies BF16, pas sur les poids d'origine.
+
+### 1d. Algebre exacte sur tenseurs reels (TOP-4/5)
+
+Sur `q_proj` reel de Qwen2.5-0.5B (896x896), 229 376 produits scalaires, reference exacte `fsum` certifiee contre `Fraction` :
+
+```
+max |naive fp32 - exact| = 3.843e-05
+max |fp32 BLAS  - exact| = 1.773e-05
+max |fp64       - exact| = 1.776e-15   (fp64 n'est pas exact, quelques ulps)
+Freivalds F(2^61-1), 1000 essais : produit honnete accepte 1000/1000 | forgery 1 element acceptee 0/1000
+```
+
+- C'est l'erreur que l'accumulateur Kulisch elimine : ~3.8e-05 en absolu sur des dots reels.
+- La garantie de Freivalds est la borne 1/p = 4.34e-19 ; le 100 % mesure est empirique (un seul tenseur, un seul sens de forgery).
+- Rapport complet : `docs/goal/algebra-real.md`.
 
 ## 2. `xeno_foulek.c` : codecs sans perte + audit contextuel
 
