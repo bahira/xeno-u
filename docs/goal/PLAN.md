@@ -22,9 +22,9 @@ Datasets cached: glue, bounding/ag_news, wikitext, gsm8k, imdb, cifar10, emotion
 | 1 | BitNet-1.58-2B: real ternary codec (Base-243, Top7-3Bit, parity) | DONE (68.75% flat with 0 exc; zero fraction 42.21%; Base-243 = 9.14x, not 30x) |
 | 2 | Codec matrix across architectures, 32 tensors | DONE (parity 32/32; worst 106.54%) |
 | 3 | Shannon bound per tensor on the matrix | DONE (gap exception-driven) |
-| 4 | Freivalds F(2^61-1) on real weight matrices | in flight (agent) |
-| 5 | Kulisch exact dot on real rows vs fp32 | in flight (agent) |
-| 6 | OMEGA pruning on BitNet ternary weights | pending |
+| 4 | Freivalds F(2^61-1) on real weight matrices | DONE (1000/1000 honest accepted, 0/1000 forgery) |
+| 5 | Kulisch exact dot on real rows vs fp32 | DONE (naive fp32 error 3.843e-05 on real dots) |
+| 6 | OMEGA pruning on BitNet ternary weights | DONE (embed 0.52x eval 52.7%; q_proj D=2560 0.96x; parity exact, still loses) |
 | 7 | BitNet zero-block census | DONE (42.21% zeros, 2.448% all-zero blocks) |
 | 8 | Query-parallel spectral pruning | DONE (median 1.31x vs B=1) |
 | 9 | 17 GB exact search with a 34 MB index | DONE (504x) |
@@ -44,9 +44,9 @@ Datasets cached: glue, bounding/ag_news, wikitext, gsm8k, imdb, cifar10, emotion
 | 18 | Combined codec on BitNet (ternary structure + Top7) | planned |
 | 19 | FOULEK H(E,M) context audit on real text tokens (cached datasets) | planned |
 | 20 | Tail exactness (N not multiple of 8) on a real tensor slice | DONE (N=331773, Parity=TRUE, 78.23%) |
-| 21 | Freivalds on a tampered real matrix | in flight (agent) |
-| 22 | Kulisch throughput vs naive fp32 sum | in flight (agent) |
-| 23 | GGUF Qwen3.5-0.8B Q4 baseline via llama-bench | planned |
+| 21 | Freivalds on a tampered real matrix | DONE (0/1000 forged accepted) |
+| 22 | Kulisch throughput vs naive fp32 sum | DONE (error delta measured; exact vs 3.8e-05) |
+| 23 | GGUF Qwen3.5-0.8B Q4 baseline via llama-bench | BLOCKED (llama-bench exits 1 on this GGUF; see blocked.md) |
 | 24 | Determinism: same tensor twice -> identical bytes | DONE (identical output lines) |
 | 25 | RESULTS.md real-model section | pending the runs |
 
