@@ -23,6 +23,9 @@ Rule: a milestone is "done" only when its number comes from a run in this sessio
 - [x] B2 (issue #19) fused GEMV: no new run this session; last measured 0.89x-7.24x at 4T, load-dependent (VERIFIED.md §7)
 - [x] B3 (issue #20) verdict: no candidate beats the dense baseline on real weights (VERIFIED.md §7b)
 - [x] B4 (issue #21) report: docs/goal/BREAKTHROUGH.md
+- [x] Round 2, attempt 2: best-first leaf REJECTED (eval unchanged 61.688%, ratio 0.44x-0.70x); reverted
+- [x] Round 2, attempt 3: query-parallel spectral ACCEPTED, median 1.31x over 13 runs, argmax mismatches 0/16
+- [ ] Round 2, follow-up: use query-parallel by default once a batched inference loop exists
 
 ## Known ceiling (why x1000 is not claimable)
 

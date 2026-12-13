@@ -1222,6 +1222,20 @@ static int run_real_weights(const char *path, uint32_t V, uint32_t D) {
     printf("  Dense INT8 B=1       : %6.3f ms/tok (%7.1f tok/s) [baseline 1.00x]\n", ms_dense, 1000.0 / ms_dense);
     printf("  NEW Spectral-32D BVH : %6.3f ms/tok (%7.1f tok/s) | %5.2fx | eval=%.3f%% | misses=%u/%d\n",
            ms_spec, 1000.0 / ms_spec, ms_dense / ms_spec, 100.0 * ev / ((double)nq * V), miss, nq);
+#ifdef XENO_EXPERIMENT_QPAR
+    /* Same calls, 16 independent queries spread across threads; each result is exact. */
+    uint32_t qp_miss = 0;
+    double tq0 = now_ms();
+    #pragma omp parallel for schedule(dynamic, 1) reduction(+:qp_miss)
+    for (int qi = 0; qi < nq; qi++) {
+        float sc; uint64_t e;
+        uint32_t got = spectral_vh_argmax(&idx, Q + (size_t)qi * D, &sc, &e);
+        if (got != ref_id[qi] && fabsf(sc - ref_sc[qi]) > 1e-4f) qp_miss++;
+    }
+    double ms_qpar = (now_ms() - tq0) / nq;
+    printf("  Spectral-32D query-par : %6.3f ms/tok (%7.1f tok/s) | %5.2fx | argmax mismatches=%u/%d\n",
+           ms_qpar, 1000.0 / ms_qpar, ms_dense / ms_qpar, qp_miss, nq);
+#endif
 
     free(W); free(Q); free(logits); free(ref_id); free(ref_sc);
     free_lm_head(&idx);
