@@ -1,3 +1,23 @@
+# GOAL round: local subspaces (does per-cluster rank-32 fix the loose bounds?)
+
+Objective: the global rank-32 subspace captures only 24.05% of the output-projection
+energy (docs/goal/spectrum.md), which explains why spectral pruning loses on real weights
+(61.688% of rows still evaluated). Hypothesis: within a tight cluster of rows, a local
+rank-32 subspace captures far more energy, so per-cluster bounds would prune much more.
+Done when: measured, and either a local-subspace C experiment runs with exact parity and a
+better eval%, or the idea is falsified with numbers.
+
+| # | Milestone | Done when | Type |
+|---|---|---|---|
+| L1 | Local rank-32 energy per cluster (numpy, k-means k=64) | energy curve per cluster vs the global 24.05% | quick win |
+| L2 | Simulate the row pre-screen with local subspaces | survivor count vs the measured 61.688% | quick win |
+| L3 | If L2 is much lower: per-cluster subspace in C behind a define | parity exact + eval% measured on the real lm_head | breakthrough attempt |
+| L4 | Report and commit | docs/goal/local-subspace.md with every run | housekeeping |
+
+Parallel agents (independent, non-overlapping):
+- W1: re-verify the whisper codec claim (no dump was kept).
+- W2: per-layer SVD energy of q_proj on Qwen2.5. DONE: L0 84.04% is an outlier, L5/L11/L12/L23 = 28.65/39.00/30.09/33.69%; only k_proj (95.21%) justifies a high rank (`docs/goal/layer-svd.md`).
+
 # GOAL: MUST-HAVE experiments on the models already on this machine
 
 Objective: extract every inédit/innovant/précurseur result possible from what is already
