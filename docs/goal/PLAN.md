@@ -42,7 +42,7 @@ Datasets cached: glue, bounding/ag_news, wikitext, gsm8k, imdb, cifar10, emotion
 | 16 | Exception histogram per tensor type | in flight (agent) |
 | 17 | glublm-36m: smallest model, codec overhead vs payload | in flight (agent) |
 | 18 | Combined codec on BitNet (ternary structure + Top7) | DONE (Base-243 1 418 774 B beats the packed 2-bit 1 638 400 B by 1.15x; Top7 9 011 200 B) |
-| 19 | FOULEK H(E,M) context audit on real text tokens (cached datasets) | planned |
+| 19 | FOULEK H(E,M) context audit on real text tokens (cached datasets) | DONE (split gap ~4 b/token on real text vs 0.088 b/w on Gaussian weights) |
 | 20 | Tail exactness (N not multiple of 8) on a real tensor slice | DONE (N=331773, Parity=TRUE, 78.23%) |
 | 21 | Freivalds on a tampered real matrix | DONE (0/1000 forged accepted) |
 | 22 | Kulisch throughput vs naive fp32 sum | DONE (error delta measured; exact vs 3.8e-05) |

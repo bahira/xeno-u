@@ -96,6 +96,7 @@ Sortie :
 - **Attention au `30.1x`** : il vaut pour ce jeu de données à ~75 % de blocs zéro. Sur du ternaire dense (BitNet 1.58b), le format coûte 14 octets par 64 poids = `1.75 b/w` ≈ 9.1x vs BF16, pas 30x.
 - FWHT64-Q2 : quantification 2 bits **avec perte** (MSE ÷ 17.53, Cos 0.92162) ; ce n'est pas un codec sans perte.
 - Les débits (GB/s) ci-dessus sont ceux de cette machine ; ceux du log AI Studio (1.32 / 1.87 GB/s, 8 vCPU) sont différents.
+- Sur du vrai texte (wikitext-2, tokens Qwen2.5/distilgpt2), l'écart split-joint vaut ~4 b/token (I(E;M) = +2.42/+4.31/+4.03 pour k=1/2/4) contre 0.088 b/w sur les poids gaussiens : pour des ids de tokens, octet haut et bas sont fortement dépendants, donc un codec texte doit modéliser le symbole joint. Réserve : 3 % des ids Qwen dépassent 16 bits. `docs/goal/foulek-text.md`.
 
 ## 3. `xeno_omega.c` : pruning certifié, Shared-BVH Batch-16, FFN ReLU exact
 
