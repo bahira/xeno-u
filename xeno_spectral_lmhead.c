@@ -897,7 +897,9 @@ static uint32_t spectral_vh_argmax(const SpecLMHead *idx, const float *h, float 
     double mac_ub[256];
     int mac_ord[256];
     memset(mac_ord, 0, sizeof(mac_ord));
-    for (uint32_t m = 0; m < idx->n_macros; m++) {
+    #pragma omp parallel for schedule(static)
+    for (int64_t mi = 0; mi < (int64_t)idx->n_macros; mi++) {
+        uint32_t m = (uint32_t)mi;
         mac_ub[m] = spec_node_ub(&idx->mac_meta[m], idx->mac_mu + (size_t)m * R_SUB,
                                  idx->mac_lo + (size_t)m * R_SUB, idx->mac_hi + (size_t)m * R_SUB, &q);
         mac_ord[m] = (int)m;

@@ -176,8 +176,16 @@ R_SUB=32 ETA=1.01   : Dense INT8 29.312 ms/tok | Spectral 42.312 ms/tok | 0.69x 
 R_SUB=64 ETA=1.0002 : Dense INT8 82.375 ms/tok | Spectral 120.000 ms/tok | 0.69x | eval=58.192% | misses=0/16  (run precedent, machine chargee)
 ```
 
-- Verdict : sur poids reels, le pruning spectral ne gagne dans **aucune** configuration testee (0.27x a 0.69x, toujours < 1). La parite est exacte (`misses=0/16`) : le minorant est correct, c'est le surcout du parcours BVH + test des bornes qui domine.
-- Le taux d'evaluation (`eval%`) est exact et deterministe : 61.688 % a R_SUB=32, 90.748 % a R_SUB=16 (les bornes basse dimension sont plus laches), 58.192 % a R_SUB=64.
+Apres parallelisation du tier macro (`#pragma omp parallel for` sur les bornes macro, 4 runs consecutifs) :
+
+```
+Dense INT8 12.2-17.4 ms/tok | Spectral 24.3-27.1 ms/tok | 0.49x / 0.57x / 0.53x / 0.65x  (un run isole: 0.85x)
+eval=61.688% et misses=0/16 identiques dans les 4 runs
+```
+
+- Verdict : sur poids reels, le pruning spectral ne gagne dans **aucune** configuration testee (0.27x a 0.85x, toujours < 1). La parite est exacte (`misses=0/16`) : le minorant est correct, c'est le surcout du parcours BVH + test des bornes qui domine.
+- Le taux d'evaluation (`eval%`) est exact et deterministe : 61.688 % a R_SUB=32, 90.748 % a R_SUB=16 (les bornes basse dimension sont plus laches), 58.192 % a R_SUB=64. Il ne change pas avec la parallelisation.
+- La parallelisation du tier macro aide (meilleur run 0.85x vs 0.69x) mais ne renverse pas le signe : la baseline dense est elle-meme OpenMP 4 threads.
 - Les ratios `x` sont bruyants : la baseline dense elle-meme oscille de 9 a 82 ms/tok entre runs. A lire comme un ordre de grandeur, pas une mesure.
 - Conclusion honnete : data-dependent et defavorable ici. Un gain exigerait des bornes beaucoup plus serrees (plus de dimensions spectrales) sans payer la traversee, ce qui n'est pas demontre sur ce noeud.
 
@@ -203,7 +211,7 @@ R_SUB=64 ETA=1.0002 : Dense INT8 82.375 ms/tok | Spectral 120.000 ms/tok | 0.69x
 | Pruning ~99.2 % des pages H16 | TRUE sur ces données |
 | Qwen2.5-0.5B fp32 CPU : 3.84 tok/s en décodage | TRUE (machine-dépendant) |
 | llama.cpp Q4_K_M CPU : 6.97-8.95 tok/s (≥1.8x HF fp32) | TRUE (llama-bench, 4T, machine-dépendant) |
-| Pruning spectral sur poids réels (R_SUB 16/32/64, ETA 1.01) | NON : 0.27x–0.69x, jamais > 1 (parité exacte) |
+| Pruning spectral sur poids réels (R_SUB 16/32/64, ETA 1.01, tier macro OpenMP) | NON : 0.27x–0.85x, jamais > 1 (parité exacte) |
 | XENO accélère l'inférence dense Qwen0.5B | NON (plafond 1.8 tok/s < 3.84 tok/s mesurés) |
 | `608 866 tok/s` / `30x` Base-243 sur BitNet | NON reproduit / FALSE en général |
 | ASAN rc=0 | UNVERIFIABLE en local (CI) |

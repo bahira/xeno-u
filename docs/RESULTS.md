@@ -78,10 +78,11 @@ explores top-16 there; its parity errors are identical.
 ## Negative results and limits
 
 - **Spectral pruning on real weights.** On the Qwen `lm_head` the same machinery
-  never wins: 0.62x at `R_SUB=32`, 0.27x at `R_SUB=16`, 0.69x at `R_SUB=64` or
-  `VH_ETA=1.01`, with exact parity (`misses=0/16`) in every configuration
-  (VERIFIED.md §7b). Pruning rates are data-dependent; the ~99.2% H16 page
-  reduction holds on the dense unsorted test data, not on real weights.
+  never wins: 0.27x-0.69x across `R_SUB` 16/32/64 and `VH_ETA` 1.01, 0.49x-0.65x
+  after parallelizing the macro tier (one isolated run: 0.85x), with exact parity
+  (`misses=0/16`) in every configuration (VERIFIED.md §7b). Pruning rates are
+  data-dependent; the ~99.2% H16 page reduction holds on the dense unsorted test
+  data, not on real weights.
 - **Fused GEMV on one thread.** 628.98 ms fused vs 386.58 ms dense (1.63x slower):
   decompression costs more than the 23% of bandwidth it saves. At 4 threads it is
   only marginally faster (216.12 ms vs 242.51 ms, 0.89x), and that gain is
