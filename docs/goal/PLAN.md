@@ -48,7 +48,7 @@ Datasets cached: glue, bounding/ag_news, wikitext, gsm8k, imdb, cifar10, emotion
 | 22 | Kulisch throughput vs naive fp32 sum | DONE (error delta measured; exact vs 3.8e-05) |
 | 23 | GGUF Qwen3.5-0.8B Q4 baseline via llama-bench | BLOCKED (llama-bench exits 1 on this GGUF; see blocked.md) |
 | 24 | Determinism: same tensor twice -> identical bytes | DONE (identical output lines) |
-| 25 | RESULTS.md real-model section | pending the runs |
+| 25 | RESULTS.md real-model section | DONE (table of real tensors) |
 
 ## TOP 50
 

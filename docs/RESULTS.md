@@ -76,6 +76,30 @@ The parity counts also match the AI Studio log for the full-scale run
 reports slightly different open-chunk counts (384/66826, 444/34185) because phase 1
 explores top-16 there; its parity errors are identical.
 
+## Real-model results (weights already on this machine)
+
+Every tensor below is real weight data from the local HF cache, run through the same
+codec (`xeno_verify --weights`) or the spectral tool. Parity is `memcmp`-exact in all cases.
+
+| Model | Tensor | N | Top7-3Bit | Shannon | Verdict |
+|---|---|---|---|---|---|
+| Qwen2.5-0.5B | output projection (embed_tokens, tied) | 136 134 656 | 76.74% | 66.12% | lossless |
+| Qwen2 | output projection | 136 134 656 | 76.79% | 66.08% | lossless |
+| Jeeves-Small-95M | lm_head | 18 432 000 | 75.94% | 66.04% | lossless |
+| Jeeves-Small-95M | q_proj / ffn.down | 331 776 / 884 736 | 78.23% / 77.13% | 66.6% / 66.0% | lossless |
+| distilgpt2 | attn c_proj | 589 824 | 106.54% | 70.08% | lossless but bigger |
+| BitNet-1.58-2B | linear (ternary) | 6 553 600 | 68.75% | 56.25% | lossless, 0 exceptions |
+| BitNet-1.58-2B | output projection | 328 335 360 | 79.49% | 66.58% | lossless |
+| Qwen2.5-0.5B | norm (1-D) | 896 | 69.20% | 60.33% | lossless |
+
+- 32/32 tensors across 4 architectures keep exact parity; the ratio is exception-driven
+  (`ratio ≈ (1.375 + 6·exc)/2`), and the worst case (distilgpt2 c_proj, 12.6% exceptions)
+  makes the codec larger than BF16. Whisper-small weights also grow (193-315%, reported).
+- BitNet ternary: Top7-3Bit is exactly 68.75% with zero exceptions; Base-243 costs
+  1.75 b/w = 9.14x vs BF16 (not 30x), and 42.21% of the ternary weights are zero.
+- Exact algebra on real Qwen q_proj: naive fp32 dot error 3.843e-05 (Kulisch eliminates
+  it); Freivalds accepted 1000/1000 honest products and 0/1000 one-element forgeries.
+
 ## Negative results and limits
 
 - **Spectral pruning on real weights.** On the Qwen `lm_head` the same machinery
