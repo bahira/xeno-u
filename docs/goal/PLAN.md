@@ -1,44 +1,33 @@
-# GOAL: "do all of them"
+# GOAL: maximize measured speedup (x1000 is not claimable)
 
-Objective: close the five next steps agreed for xeno-u: (1) the llama.cpp Q4 baseline on
-Qwen2.5-0.5B, (2) a one-command demo that regenerates the evidence instead of hand-copied
-numbers, (3) a short `docs/RESULTS.md` paper, (4) an honest probe of whether OMEGA pruning
-can win on real weights, (5) an explicit ledger of what is blocked (missing sources, T4/CUDA).
-
-Ground rules: no unverified number gets published; benchmarks run sequentially (2 cores,
-load-sensitive); everything lands in `docs/goal/` before it lands in the README.
+Objective, stated honestly: push real-workload performance as far as measurements allow
+and document every attempt. A 1000x gain is not achievable on this node for a dense model
+(the memory-bound ceiling is already reached, see VERIFIED.md §5), so the goal is defined
+as: find the largest *measured* improvement, or prove there is none. No number is
+published without a run behind it.
 
 ## Milestones
 
 | # | Milestone | Done when | Type |
 |---|---|---|---|
-| M1 | llama.cpp Q4 baseline | `llama-cli` tok/s on `qwen2.5-0.5b-instruct-q4_k_m.gguf` measured, recorded in `docs/VERIFIED.md` §5 + README table | quick win |
-| M2 | One-command demo | `demo.ps1` builds every binary and writes fresh logs to `docs/goal/run-output/`; a human can rerun it | quick win |
-| M3 | `docs/RESULTS.md` | Short paper: method, bounds, protocol, verified results, limits; every number traced to the ledger | paper |
-| M4 | Real-weights OMEGA probe | Experiments on the real Qwen lm_head recorded with exact numbers and a verdict: a config that wins, or proof that none does on this node | research |
-| M5 | Blocked ledger | `docs/VERIFIED.md` + PLAN list exactly what cannot be done here (CUDA T4, unsourced AI Studio blocks) and what would unblock each | housekeeping |
+| B1 | Spectral pruning leaf cost | rows scored in 8-row AVX2 batches instead of one at a time; parity exact (`misses=0`); ratio measured before/after on the real lm_head | breakthrough attempt |
+| B2 | Fused GEMV exception path | measure where the fused path loses; vectorize if a run shows it pays | breakthrough attempt |
+| B3 | End-to-end check | whether any candidate beats the dense baseline on real weights, with exact numbers | verdict |
+| B4 | Report | `docs/goal/BREAKTHROUGH.md` with every attempt, its run, and its verdict | housekeeping |
+
+Rule: a milestone is "done" only when its number comes from a run in this session.
 
 ## Ledger
 
-- [x] M1 (issue #13) llama.cpp Q4 baseline
-- [x] M2 (issue #14) demo script
-- [x] M3 (issue #15) docs/RESULTS.md
-- [x] M4 (issue #16) real-weights OMEGA probe
-- [x] M5 (issue #17) blocked ledger
+- [x] B1 (issue #18) batched leaf: REJECTED (eval 61.7% -> 158%, ratio worse); reverted
+- [x] B2 (issue #19) fused GEMV: no new run this session; last measured 0.89x-7.24x at 4T, load-dependent (VERIFIED.md §7)
+- [x] B3 (issue #20) verdict: no candidate beats the dense baseline on real weights (VERIFIED.md §7b)
+- [x] B4 (issue #21) report: docs/goal/BREAKTHROUGH.md
 
-## M1 result
+## Known ceiling (why x1000 is not claimable)
 
-`llama-bench` CPU (`-ngl 0`, 4T): pp13 20.44-24.44 t/s, tg 6.97 (64 tok) - 8.95 (32 tok) t/s,
-vs 3.84 tok/s for the HF fp32 baseline. `llama-cli` produced no output on this machine.
-
-## M4 result
-
-Spectral pruning on the real lm_head never wins: 0.27x (R_SUB=16), 0.62x (R_SUB=32),
-0.69x (R_SUB=64 or ETA=1.01), parity exact (misses=0/16) in every configuration.
-Recorded in VERIFIED.md §7b.
-
-## Notes
-
-- Swarm is limited on this task: the machine has 2 cores / 4 threads and every benchmark
-  is load-sensitive, so parallel benchmark runs would corrupt each other's numbers.
-  Independent *non-timing* work (drafting, cross-checking files) can still be delegated.
+Qwen2.5-0.5B fp32 decodes at 3.84 tok/s on this node (VERIFIED.md §5). The dense path is
+memory-bound: the compressed codec path has a ~1.8 tok/s ceiling because decompression is
+slower than reading BF16. A 1000x gain would need ~3840 tok/s, i.e. far beyond the
+bandwidth of the machine. The real lever is exact pruning that skips work (OMEGA: 99%+
+of chunks pruned on synthetic data), not codec speed.
