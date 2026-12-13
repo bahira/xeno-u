@@ -1,0 +1,80 @@
+# Bench workflow: runs every binary on a standardised GitHub runner, keeps the raw logs
+# as artifacts (and in the job summary), and can commit them back into the repo on demand.
+# Why: the dev machine is noisy (2 cores, shared load). A GH runner is a consistent
+# environment, so run-to-run comparisons are meaningful. Caveat: the runner is a shared
+# VM with a different CPU from the dev i7-7660U, so absolute timings are NOT comparable
+# to docs/VERIFIED.md; deterministic outputs (parity, ratios, errors) are.
+name: bench
+
+on:
+  push:
+    branches: [main]
+    paths: ['*.c', '.github/workflows/bench.yml']
+  workflow_dispatch:
+    inputs:
+      commit:
+        description: 'Commit the logs back into the repo'
+        type: boolean
+        default: false
+
+permissions:
+  contents: write
+
+jobs:
+  bench:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0   # the commit-back step rebases on origin/main
+      - name: Install toolchain
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y gcc libomp-dev
+      - name: Build
+        run: |
+          mkdir -p bench-results
+          C="gcc -O3 -march=native -ffp-contract=off -fopenmp -Wall -Wextra -Werror"
+          $C -std=c99 xeno_verify.c -lm -o xeno_verify
+          $C -std=c99 xeno_foulek.c -lm -o xeno_foulek
+          $C -std=c99 xeno_spectral_lmhead.c -lm -o xeno_spectral_lmhead
+          $C -std=c99 xeno_macro_dinkelbach_1m.c -lm -o xeno_macro_dinkelbach_1m
+          $C -std=c99 xeno_gemv_bench.c -lm -o xeno_gemv_bench
+          $C "-DN_KV=(1u<<16)" "-DN_FFN=(1u<<15)" -DN_B_1T=2 -DN_B_8T=4 xeno_omega.c -lm -o xeno_omega_small
+          $C -std=c11 xeno_omega_complete.c -lm -o xeno_omega_complete
+      - name: Run all binaries (logs kept)
+        run: |
+          run() { echo "== $*"; "$@" 2>&1 | tee -a "bench-results/all.log"; echo; }
+          run ./xeno_verify
+          run ./xeno_foulek
+          run ./xeno_spectral_lmhead
+          run ./xeno_macro_dinkelbach_1m
+          run ./xeno_gemv_bench
+          run ./xeno_omega_small
+          run ./xeno_omega_complete --quick
+      - name: Deterministic summary (the stable stats)
+        run: |
+          {
+            echo '## Deterministic outputs (stable across runs)'
+            echo '```'
+            grep -E "Parity=|memcmp==0|VERDICT|PARITY|STATUS|OVERALL_PARITY|Freivalds|Kulisch|misses=" bench-results/all.log
+            echo '```'
+            echo 'Timings are runner-dependent and only comparable between runs of this workflow.'
+          } >> "$GITHUB_STEP_SUMMARY"
+      - name: Upload logs
+        uses: actions/upload-artifact@v4
+        with:
+          name: bench-results-${{ github.run_id }}
+          path: bench-results/
+          retention-days: 90
+      - name: Commit logs back (manual trigger only)
+        if: github.event_name == 'workflow_dispatch' && inputs.commit
+        run: |
+          git config user.name "xeno-bench-bot"
+          git config user.email "bench-bot@users.noreply.github.com"
+          mkdir -p docs/goal/ci-bench
+          cp bench-results/all.log "docs/goal/ci-bench/run-${GITHUB_RUN_ID}.log"
+          git add docs/goal/ci-bench
+          git commit -m "CI bench logs from run ${GITHUB_RUN_ID} [skip ci]" || exit 0
+          git pull --rebase --autostash origin main
+          git push origin main
