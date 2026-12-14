@@ -2,8 +2,9 @@
 
 Machine : Windows, i7-7660U (2 cœurs / 4 threads), sans GPU, MinGW gcc 15.2, AVX2, OpenMP.
 Tout vient de runs de cette session ; scripts, sondes et logs dans
-`C:\Users\Yuri\AppData\Local\Temp\opencode\blk-sweep\`. Rien n'a été téléchargé ; le dépôt
-`xeno-2765` n'a pas été modifié (une copie gardée du header est utilisée).
+`C:\Users\Yuri\AppData\Local\Temp\opencode\blk-sweep\`. Rien n'a été téléchargé. Le balayage
+de tailles de bloc utilise une copie gardée du header ; le correctif du crash (plus bas) a
+ensuite été appliqué au clone et poussé dans `bahira/xeno` (`a0fa23a`).
 
 ## #45 - Taille de bloc configurable et balayage
 
