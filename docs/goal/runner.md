@@ -106,9 +106,22 @@ Sur les 30 étapes, `éval% = lignes_éval / V` : **moyenne 97.83 %**, min 97.17
 max 98.61 %. Autrement dit, pour de vraies requêtes (états cachés du modèle),
 l'élagage spectral n'élimine presque rien : les bornes sont très lâches.
 
+## Généralisation (3 autres invites, 20 tokens chacune)
+
+| invite | élagué == C dense | élagué == modèle f32 | éval% moyen |
+|---|---|---|---|
+| `The capital of France is` (30 tokens) | 30/30 | 26/30 | 97.83 |
+| `Once upon a time` | 20/20 | 18/20 | 98.10 |
+| `def fibonacci(n):` | 20/20 | 20/20 | 97.97 |
+| `The Eiffel Tower is located in` | 20/20 | 20/20 | 97.58 |
+
+Total : **90/90** contre l'oracle INT8 du C, 84/90 contre les logits float32 du
+modèle, et éval% entre 96.76 et 98.69 % sur 90 requêtes réelles - la borne de
+~2 % de lignes éliminées est stable, ce n'est pas un artefact du premier prompt.
+
 ## Limites
 
-- **Un seul prompt, un seul modèle, 30 tokens, en glouton uniquement.** Aucun
+- **Quatre prompts, quatre-vingt-dix tokens, en glouton uniquement.** Aucun
   échantillonnage, aucun batch, aucune autre invite : ces chiffres ne
   généralisent pas à toutes les requêtes.
 - **Deux notions de « dense ».** La preuve d'exactitude porte sur l'oracle dense
