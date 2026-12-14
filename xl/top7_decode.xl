@@ -1,0 +1,23 @@
+// Top7-3Bit decode in XL - the same math as xeno_top7_3bit_decompress_avx2.
+// One group = 8 weights: 24 bits of 3-bit codes, 8 sign+mantissa bytes,
+// a 7-entry exponent LUT, then a flat exception list.
+
+const NG: usize = 262144          // groups of 8 (2M weights)
+
+@export
+fn top7_decode(out: u16[NG * 8], top7: u8[8], in3b: u8[NG * 3], sm: u8[NG * 8]) -> void {
+  for g in 0..NG {
+    let pack: u32 = u32(in3b[g * 3]) | (u32(in3b[g * 3 + 1]) << 8) | (u32(in3b[g * 3 + 2]) << 16)
+    for j in 0..8 {
+      let code: u32 = (pack >> u32(j * 3)) & 7
+      let s: u32 = u32(sm[g * 8 + j])
+      let e: u32 = u32(top7[code])
+      out[g * 8 + j] = u16(((s & 0x80) << 8) | (e << 7) | (s & 0x7F))
+    }
+  }
+}
+
+@export
+fn top7_apply_exc(out: u16[NG * 8], exc_idx: u32[NG * 8], exc_bf: u16[NG * 8], n_exc: usize) -> void {
+  for e in 0..n_exc { out[exc_idx[e]] = exc_bf[e] }
+}
