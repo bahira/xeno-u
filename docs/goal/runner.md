@@ -122,6 +122,11 @@ l'élagage spectral n'élimine presque rien : les bornes sont très lâches.
   dense et élagué voient la **même** matrice, l'index C a été construit avec les
   poids du modèle chargé, et le runner l'avertit explicitement. Le fichier
   `lm_head.f32` a été lu et comparé, mais n'a pas servi à l'index.
+  Vérification indépendante : `sl_qpar.exe --weights lm_head_model.f32 151936 896`
+  (tête réelle extraite du safetensors) donne eval=64.663 %, 0/16 argmax
+  mismatches, union floor 8.45 % - contre eval=61.688 %, 0/16 et 8.82 % sur
+  `lm_head.f32`. L'exactitude tient sur la vraie tête ; le ratio de vitesse
+  (1.21x contre 1.65x) n'est pas comparable, la machine était chargée.
 - **Requêtes réelles, pas synthétiques.** Le banc intégré du C utilise des
   requêtes synthétiques dérivées d'une ligne de poids ×6 (`éval = 61.688 %` sur
   16 requêtes, d'après `qwen_qpar_1.log`). Ici, avec de vraies sorties du modèle,

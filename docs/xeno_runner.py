@@ -47,8 +47,8 @@ DLL_PATH = r"C:\Users\Yuri\AppData\Local\Temp\opencode\runner\xeno_lmhead.dll"
 OUT_DIR = r"C:\Users\Yuri\AppData\Local\Temp\opencode\runner"
 LOG_PATH = os.path.join(OUT_DIR, "xeno_runner.log")
 
-PROMPT = "The capital of France is"
-N_TOKENS = 30
+PROMPT = sys.argv[1] if len(sys.argv) > 1 else "The capital of France is"
+N_TOKENS = int(sys.argv[2]) if len(sys.argv) > 2 else 30
 
 # ---- logging ----------------------------------------------------------------
 _log_file = None
@@ -89,7 +89,7 @@ def fptr(arr):
 def main():
     global _log_file
     os.makedirs(OUT_DIR, exist_ok=True)
-    _log_file = open(LOG_PATH, "w", encoding="utf-8")
+    _log_file = open(LOG_PATH[:-4] + "_%s.log" % "".join(c for c in PROMPT if c.isalnum())[:24], "w", encoding="utf-8")
 
     log("=== xeno_runner : spectral lm_head pruning vs dense argmax ===")
     log("model   : %s" % MODEL_DIR)
