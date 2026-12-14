@@ -53,7 +53,35 @@ recompiler le décodeur avec la même valeur.
   sans garde), **TRUE avec la copie gardée** (4 tailles compilées et runnées).
 - « 16384 est un bon choix » : **TRUE** - c'est le meilleur point mesuré des 5 tailles testées
   pour un N arbitraire, et 32768 ne gagne qu'un dixième de point sur les gros tenseurs.
-- « Le code gère un N non multiple de XENO_V7_BLK » : **FALSE** (crash à 32768, reste ignoré).
+- « Le code gère un N non multiple de XENO_V7_BLK » : **FALSE** (crash à 32768, reste ignoré)
+  avant la correction ci-dessous, **TRUE** après.
+
+## Correction du crash (reste ignoré)
+
+Cause : les quatre fonctions publiques (`xeno_compress_bf16`, `xeno_decompress_bf16`,
+`xeno_compress_bf16_best`, `xeno_decompress_bf16_best`) calculaient `nblk = n_weights /
+XENO_V7_BLK` (division entière) : le dernier bloc partiel n'avait ni offset ni donnée, et la
+décompression écrivait au-delà du buffer. Le binding Python masquait le bug en complétant à un
+bloc entier avant l'appel.
+
+Correctif (dans `core/xeno_cross.h`, clone local) : `nblk = (n_weights + XENO_V7_BLK - 1) / XENO_V7_BLK`,
+deux helpers `xeno_blk_src` (dernier bloc complété par des zéros à l'encodage) et `xeno_blk_dst`
+(seule la partie valide est recopiée au décodage). Comportement inchangé quand N est un multiple.
+Poussé dans `bahira/xeno-2765` (`a0fa23a`).
+
+Test (sonde `probe_fix.c`, deux chemins de codec, 11 formes dont 2 / 576 / 640 / 768 / 896 /
+331 773 non multiples, à BLK = 16384 et 32768) :
+
+```
+BLK= 16384 N=         2 nblk=    1 v7:     24604 OK | best:     16482 OK
+BLK= 16384 N=    331773 nblk=   21 v7:   1487571 OK | best:    688296 OK
+BLK= 32768 N=    802816 nblk=   25 v7:   3543262 OK | best:   1638600 OK
+[VERDICT] 11 shapes, 0 failures   (pour chaque BLK testé)
+```
+
+22 combinaisons (11 formes x 2 chemins) x 2 tailles de bloc : 0 échec, aucun crash.
+Limite connue : BLK >= 65536 reste hors plage par construction (`XenoV7EHdr.n` est un
+`uint16_t`), compilé avec un warning d'overflow.
 
 ## #46 - Repli quand le budget d'exceptions est dépassé
 
