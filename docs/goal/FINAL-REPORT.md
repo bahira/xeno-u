@@ -27,11 +27,37 @@ compteurs sont déterministes.
 | Plato's Key sur états réels | DONE (négatif) | échelle seule 1.127->0.997 (2-bit) ; rotation pire en 2-bit, -3 % en 4-bit (`plato-key.md`) | 8 textes courts, grille naïve, pas un vrai IQ2_XXS |
 | Balayage de rang sous-espace local | DONE | R=32->128 : 51.2 % -> 22.9 % de survivants (÷2.2) ; localité < 1.5 pt (`local-subspace.md`) | tirage de bruit double dans le script |
 
+## Session du 14-15 décembre 2026 (T4 GPU, runner, contexte long)
+
+Machine : la même (i7-7660U, pas de GPU) ; les chiffres T4 viennent de runs Colab de
+l'utilisateur, relus depuis les notebooks exécutés.
+
+| Item | Statut | Ce qui a été vérifié | Risque résiduel |
+|---|---|---|---|
+| Correctif du crash de taille de bloc | DONE | `nblk` en ceil + helpers `xeno_blk_src/dst` (`bahira/xeno` `a0fa23a`) ; 11 formes x 2 chemins x 2 tailles de bloc, 0 échec (`block-exc-budget.md`) | BLK >= 65536 hors plage par construction |
+| Runner minimal Qwen2.5-0.5B | DONE | 4 prompts, 90 tokens : élagué == oracle INT8 90/90, == float32 84/90, éval 96.8-98.7 % (`runner.md`) | 4 prompts, glouton seulement |
+| `lm_head.f32` vs checkpoint | DONE (écart) | max|d| 1.9e-2, pas un arrondi bf16 ; la vraie tête : eval 64.663 %, 0/16 mismatch (`runner.md`) | - |
+| Contexte long | DONE (négatif) | part du lm_head 49 % (L=128) -> 7.4 % (16k) ; sur requêtes réelles le spectral est à 0.79x du dense INT8 (27.3 vs 21.5 ms), 98.04 % de lignes évaluées, argmax 16/16 (`long-context.md`) | un modèle 0.5B, un texte |
+| T4 : décodage GPU | DONE | 76-139 GB/s exacts (CPU 1-3 GB/s) : 70.6x et 41.4x (`t4-gpu-results.md`) | un run T4 |
+| T4 : XENO vs cuBLAS | DONE (négatif) | GEMV fusionné 0.54x/0.66x de cuBLAS, 0.56x/0.48x du kernel brut BF16, malgré -25/-27 % de DRAM ; décodage seul 0.65x d'une copie bf16 (`t4-gpu-results.md`) | un vecteur, une taille |
+| T4 : audit Qwen4 réel | DONE | shard 12 : Shannon 66.02-66.26 %, exact 5/5, CPU 2.2-3.5 GB/s, GPU 72.6-73.2 GB/s (`t4-qwen4-audit.md`, `t4-gpu-results.md`) | 1 shard sur 33 |
+| T4 : bucketing int64 | DONE | 1T vs 8T bit-exact (FP32 naïf dérive de 0.122) (`t4-gpu-results.md`) | - |
+| T4 : VRAM Qwen2.5-3B | DONE | fp16 16.25 tok/s / 6.30 GB vs NF4 10.81 tok/s / 2.24 GB (`t4-gpu-results.md`) | pas de génération XENO mesurée |
+| XPv4 sur vrai cache KV | DONE (mitigé) | cos 0.999974, erreur relative 0.73 %, argmax 8/14 têtes (`kv-real.md`) | une couche, T multiple de 256 requis |
+| XL : portage du décode Top7 | DONE (négatif) | bit-exact vs AVX2 mais 0.84x sa vitesse (10.145 vs 8.491 ms) (`xl-port.md`) | un kernel |
+| Stats appariées qpar | DONE | 4/4 et 3/3 runs plus rapides, p exact 0.125 / 0.25, IC 95 % [1.21, 2.80] et [1.14, 1.52] (`paired-stats.md`) | 4 et 3 runs : pas significatif |
+| CLI `tools/xeno_cli.py` | DONE | lmhead dense == spectral (75110, 98.24 % de lignes) ; codec 75.12 %, bit-exact (`README.md`) | DLL OpenMP sous Windows = dépendance libgomp |
+| Notebooks T4 | PRÊTS | élagage, écosystème (sidecar GGUF + omega-inference), GPU vs cuBLAS, tok/s, memory-bound (`notebooks/`) | non exécutés ici (pas de GPU) |
+
 ## Ce qui reste
 
-- TOP 50 encore ouverts : #33, #34, #37, #43, #45, #46 (et #49 qui est ce fichier, #35/#36 faits).
-  #45/#46 exigent une modification du codec ; #43 un bench GEMV ; #33/#34/#37 des balayages.
-- Bloqués sur ce nœud : noyau CUDA sm_75, blocs AI Studio sans source, GGUF sur CPU seul,
-  modèles dont les poids ne sont pas sur disque (`blocked.md`).
-- Corrections locales non poussées dans le clone `xeno-2765` (`plato_key_quant.py` : deux bugs de
-  formes). Rien n'a été poussé dans ce dépôt distant.
+- **Le levier GPU mesuré** : le surcoût hors-cœur du GEMV fusionné XENO (~0.39 ms sur 67 MB),
+  seule piste pour dépasser cuBLAS - non optimisée faute de GPU ici.
+- À lancer par l'utilisateur : `xnt-gpu/notebooks/T4_verify.ipynb` (décodeur `.xnt` CUDA jamais
+  vérifié sur GPU), le notebook tok/s, et la génération Qwen4 (cellule llama.cpp interrompue).
+- Décision Qwen4 IQ2 (a/b/c) en attente ; resynchronisation du dataset HF impossible sans token
+  dans cette session.
+- Bloqués sur ce nœud : noyau CUDA sm_75 (maintenant exécutable sur T4), blocs AI Studio sans
+  source, GGUF sur CPU seul (`blocked.md`).
+- Ancien item : le clone `xeno-2765` est désormais aligné sur `bahira/xeno` (`64c2c57`), rien
+  de local non poussé ne reste dedans.
