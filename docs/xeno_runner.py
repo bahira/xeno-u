@@ -139,9 +139,9 @@ def main():
     # ---- greedy decode, checking dense vs pruned at every step -------------
     ids = tok(PROMPT, return_tensors="pt").input_ids
     generated = []
-    rows = []          # (step, dense_id, pruned_id, c_dense_id, ev, sp_ms)
+    rows = []          # (step, dense_id, pruned_id, c_dense_id, ev, sp_ms, margin)
     mismatches = []
-    header = "step  dense   pruned  c_dense  agree  rows_eval  eval%%  sp_ms"
+    header = "step  dense   pruned  c_dense  agree  rows_eval  eval%  margin   sp_ms"
     log(header)
     log("-" * len(header))
 
@@ -153,13 +153,16 @@ def main():
             h_last = out.hidden_states[-1][:, -1, :]
 
             # honesty check: h_last really is the lm_head input
-            manual = model.lm_head(h_last)[0]
-            hd = float((manual - logits).abs().max())
+            with torch.no_grad():
+                manual = model.lm_head(h_last)[0]
+                hd = float((manual - logits).abs().max())
             if hd > 1e-3:
                 raise RuntimeError(
                     "hidden_states[-1] is not the lm_head input (max|d|=%.3e)" % hd)
 
             h = np.ascontiguousarray(h_last[0].float().numpy(), dtype=np.float32)
+            top2 = torch.topk(logits, 2).values
+            margin = float(top2[0] - top2[1])
             dense_id = int(torch.argmax(logits).item())
 
             sc = ctypes.c_float()
@@ -172,12 +175,12 @@ def main():
             c_dense_id = int(lib.xeno_dense(handle, fptr(h), ctypes.byref(csc)))
 
             agree = (dense_id == pruned_id)
-            rows.append((step, dense_id, pruned_id, c_dense_id, int(ev.value), sp_ms))
+            rows.append((step, dense_id, pruned_id, c_dense_id, int(ev.value), sp_ms, margin))
             if not agree:
                 mismatches.append((step, dense_id, pruned_id, c_dense_id))
-            log("%4d  %6d  %6d  %7d  %-5s  %9d  %5.2f  %6.2f" % (
+            log("%4d  %6d  %6d  %7d  %-5s  %9d  %5.2f  %7.4f  %6.2f" % (
                 step, dense_id, pruned_id, c_dense_id,
-                "YES" if agree else "NO", ev.value, 100.0 * ev.value / V, sp_ms))
+                "YES" if agree else "NO", ev.value, 100.0 * ev.value / V, margin, sp_ms))
 
             generated.append(dense_id)
             ids = torch.cat([ids, torch.tensor([[dense_id]])], dim=1)
@@ -190,6 +193,8 @@ def main():
     ev_pcts = [100.0 * r[4] / V for r in rows]
     sp_ms = [r[5] for r in rows]
     c_vs_p = sum(1 for r in rows if r[2] == r[3])
+    pruning_exact = (c_vs_p == len(rows))
+    end_to_end = (n_ok == len(rows))
 
     log("")
     log("=== results ===")
@@ -201,14 +206,25 @@ def main():
     log("spectral time  : median %.1f ms  [min %.1f, max %.1f] (wall, serial C)" % (
         statistics.median(sp_ms), min(sp_ms), max(sp_ms)))
     if mismatches:
-        log("MISMATCHES (step, dense, pruned, c_dense): %s" % (mismatches,))
-        log("RESULT: FAIL")
-    else:
-        log("RESULT: PASS (%d/%d argmax identical)" % (n_ok, len(rows)))
+        log("MISMATCHES (step, dense_model, pruned, c_dense): %s" % (mismatches,))
+        for (s, dm, pr, cd) in mismatches:
+            log("  step %d: model=%d pruned=%d c_dense=%d  -> %s" % (
+                s, dm, pr, cd,
+                "C dense also picks pruned: INT8 quantization, not a pruning miss"
+                if cd == pr else "C DENSE DIFFERS FROM PRUNED: real pruning bug"))
+    log("")
+    log("PRUNING_EXACTNESS (pruned == C dense oracle) : %s"
+        % ("PASS %d/%d" % (c_vs_p, len(rows)) if pruning_exact else "FAIL %d/%d" % (c_vs_p, len(rows))))
+    log("END_TO_END (pruned == model float32 logits)  : %s"
+        % ("PASS %d/%d" % (n_ok, len(rows)) if end_to_end else "MISMATCH %d/%d" % (n_ok, len(rows))))
     _log_file.close()
 
-    if mismatches:
+    # exit codes: 0 both pass, 2 pruning exact but float end-to-end differs
+    # (INT8 quantization), 1 real pruning disagreement.
+    if not pruning_exact:
         sys.exit(1)
+    if not end_to_end:
+        sys.exit(2)
 
 
 if __name__ == "__main__":
