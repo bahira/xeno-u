@@ -4,7 +4,28 @@ Source: `qwen4_xeno_t4_masterpiece_v3 (3).ipynb` run by the user on Colab, outpu
 from the file. GPU: Tesla T4, compute 7.5, 15.64 GB VRAM, 40 SMs, 2 CPU cores.
 Every number below comes from that run; nothing is extrapolated.
 
-## Decode throughput: the compressed path wins on GPU
+## GPU vs GPU: XENO against cuBLAS and the raw BF16 kernel (same T4, same matrix)
+
+Source: `notebooks/xeno_gpu_vs_cublas_t4.ipynb` executed on Colab. cuBLAS = torch bf16
+matmul (the standard GPU path); raw = the notebook's hand-written BF16 CUDA GEMV; XENO =
+the fused v3 CSR GEMV on compressed weights. Same weights, same vector, same process.
+
+| shape | cuBLAS | raw BF16 | XENO v3 | XENO/cuBLAS | XENO/raw |
+|---|---:|---:|---:|---:|---:|
+| 4096 x 4096 (33.6 MB, XENO 73.0 %) | 0.1402 ms (239.4 GB/s) | 0.1437 ms (233.5 GB/s) | 0.2590 ms (equiv 129.5, DRAM 94.6 GB/s) | 0.54x | 0.56x |
+| lm_head 151936 x 896 (272.3 MB, XENO 74.4 %) | 1.7532 ms (155.3 GB/s) | 1.2717 ms (214.1 GB/s) | 2.6433 ms (equiv 103.0, DRAM 76.6 GB/s) | 0.66x | 0.48x |
+
+VERDICT FALSE: on a T4, the XENO fused GEMV is slower than both cuBLAS and the raw BF16
+kernel on both shapes, even though it reads 25-27 % fewer DRAM bytes. The decode work
+exceeds the bandwidth saved. Accuracy is float-level (`max|XENO - raw|` 3.6e-07 to 7.2e-07;
+the 7e-03 to 1e-02 gap to cuBLAS is cuBLAS returning bf16 while XENO accumulates in float).
+
+Decode alone vs a plain bf16 copy (67.1 MB, 32M weights, XENO 75.1 %): copy 0.5772 ms
+(232.5 GB/s of read+write traffic) vs XENO decode v2 0.8886 ms total (75.5 GB/s out, core
+0.4953 ms = 135.5 GB/s). The decode core moves its bytes at roughly copy-level DRAM
+efficiency, but the total path is 0.65x of the copy.
+
+## Decode throughput: GPU decode is 41-71x the CPU (but not faster than a plain read)
 
 Top7-3Bit decode, CPU AVX2 vs GPU v2 (uint4 + shared memory + SHF.R), parity verified:
 
