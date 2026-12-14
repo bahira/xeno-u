@@ -91,8 +91,9 @@ shared stores, and `cum[s]` is arbitrary -> misaligned shared store. Kept byte-w
 
 VERDICT TRUE for the diagnosis class (unaligned multi-byte accesses on a byte-stream payload,
 mirror passing while the kernel faults); UNVERIFIABLE for the fixes until a T4 run says PASS.
-If it fails again, `compute-sanitizer --tool memcheck` on one block will name the exact line:
-`cd /content/xnt-gpu && compute-sanitizer --tool memcheck python tests/verify_decode.py <shard> --lib ./libxnt_decode.so --blocks 1`.
+The notebook was regenerated (`b4fd0b1`): it now runs `compute-sanitizer --tool memcheck` on one
+block automatically when step 5 fails, so a third source would be named with its exact line
+instead of guessed.
 
 ## What failed in the run
 
