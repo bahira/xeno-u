@@ -92,8 +92,12 @@ shared stores, and `cum[s]` is arbitrary -> misaligned shared store. Kept byte-w
 VERDICT TRUE for the diagnosis class (unaligned multi-byte accesses on a byte-stream payload,
 mirror passing while the kernel faults); UNVERIFIABLE for the fixes until a T4 run says PASS.
 The notebook was regenerated (`b4fd0b1`): it now runs `compute-sanitizer --tool memcheck` on one
-block automatically when step 5 fails, so a third source would be named with its exact line
-instead of guessed.
+block automatically when step 5 fails. On the next run the sanitizer named the real fault:
+`Invalid __global__ read of size 8 bytes at xnt_decode_blocks_kernel+0x60`, i.e. `offsets[b]`
+(a `uint64` load) at an odd address - `np.ascontiguousarray` on a `frombuffer` view of an mmap
+slice returns the SAME unaligned buffer. So the root cause was in the test harness, not in the
+kernel; fixed at `b8704df` (force a copy for both payload and offsets). The two kernel changes
+(`9e56e95`, `937aec2`) were defensive, not the cause - kept because they remove real hazards.
 
 ## What failed in the run
 
