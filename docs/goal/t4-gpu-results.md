@@ -106,6 +106,12 @@ wrong - every failure so far was in the harness.
 VERDICT TRUE for the root cause (host pointers, named by the sanitizer); UNVERIFIABLE for the
 kernel's correctness until the rerun at `5d49455`.
 
+**Rerun at `5d49455`: `cuda_verify: PASS`** - 16 777 216 valeurs bit-exactes sur 1024 blocs
+(mode 1, v7e), CUDA 0.09 s (0.357 GB/s) contre CPU 0.36 s (0.092 GB/s), soit 3.9x. C'est la
+première vérification GPU du décodeur `.xnt`. Le débit reste loin des 76 GB/s du kernel Top7
+(`t4-gpu.md` ci-dessus) : ce chemin décode un bloc par thread-block avec un range coder
+sériel, c'est la parallélisation qui limite, pas la bande passante.
+
 ## What failed in the run
 
 The llama.cpp cell was interrupted and the Qwen4 generation tests then failed with
