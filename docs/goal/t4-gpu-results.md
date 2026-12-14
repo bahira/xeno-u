@@ -98,6 +98,13 @@ block automatically when step 5 fails. On the next run the sanitizer named the r
 slice returns the SAME unaligned buffer. So the root cause was in the test harness, not in the
 kernel; fixed at `b8704df` (force a copy for both payload and offsets). The two kernel changes
 (`9e56e95`, `937aec2`) were defensive, not the cause - kept because they remove real hazards.
+The next run (`b8704df`) removed the misalignment and the sanitizer then reported the same
+8-byte read as `out of bounds`: the harness was passing HOST pointers to a CUDA kernel (the
+aligned heap address is simply not GPU-accessible). Fixed at `5d49455` by moving the buffers
+with torch tensors and copying the outputs back. The kernel itself has never been shown to be
+wrong - every failure so far was in the harness.
+VERDICT TRUE for the root cause (host pointers, named by the sanitizer); UNVERIFIABLE for the
+kernel's correctness until the rerun at `5d49455`.
 
 ## What failed in the run
 
