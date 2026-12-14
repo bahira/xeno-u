@@ -63,6 +63,13 @@ The animated demo replays the real `--quick` output (`docs/make_demo_gif.py` reb
 | llama.cpp Q4_K_M CPU (same model) | 6.97–8.95 tok/s decode (≥1.8× the fp32 baseline) | reference |
 | Spectral pruning on real lm_head | 0.27×–0.69× for R_SUB ∈ {16,32,64}; 0.49×–0.65× with the macro tier parallelized | loses |
 | Query-parallel spectral pruning (16 queries on 4 threads) | ~1.3× median over 16 runs but not robust (3/16 below 1), exact argmax | wins vs dense B=1 only, sometimes; 0.14–0.39× vs Batch-16 |
+| Paired qpar vs dense (exact sign test, bootstrap CI) | 7/7 runs faster (4 Qwen, 3 BitNet); p = 0.125 / 0.25; median 1.79× / 1.17×, CI [1.21, 2.80] / [1.14, 1.52] | consistent, not significant (too few runs) |
+| Spectral pruning on real hidden states (Qwen2.5-0.5B) | argmax exact 90/90 vs the C INT8 oracle; 97.6–98.7 % of rows evaluated; 0.79× vs C dense INT8 | exact but loses |
+| XENO GPU decode on a T4 (Colab) | 76.75 / 76.01 GB/s out (138.7 / 139.0 GB/s core) vs 1.09 / 1.84 GB/s CPU, parity exact | 70.6× / 41.4× the CPU |
+| Fused XENO GEMV v3 vs cuBLAS on a T4 | 0.54× (4096²) and 0.66× (real lm_head) of cuBLAS, 0.56× / 0.48× of the raw BF16 kernel, despite −25/−27 % DRAM | loses on GPU |
+| XPv4 on a real Qwen KV cache (layer 0) | cosine 0.999974, relative error 0.73 %, argmax 8/14 heads | approximate: not an exact router |
+| Associative int64 bucketing (1T vs 8T) | bit-exact (IEEE754 hex equal); naive FP32 drifts by 0.122 | exact |
+| XL (xeno-lang) port of the Top7 decode | bit-exact vs the AVX2 reference, but 0.84× its speed | no gain |
 
 Pruning ratios are data-dependent: on real weights the spectral pruning is ineffective (0.91× on lm_head). Throughputs depend on the machine; parity does not.
 
