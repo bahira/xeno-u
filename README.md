@@ -70,7 +70,7 @@ Pruning ratios are data-dependent: on real weights the spectral pruning is ineff
 
 - Gains depend on data structure; on real weights pruning does not win (0.91×).
 - ASAN/UBSAN is impossible locally (MinGW has no libasan): CI and Colab only.
-- The CUDA `sm_75` kernel has never run here (no GPU); see `notebooks/`.
+- The CUDA `sm_75` kernel has never run here (no GPU); see `notebooks/`. On a Colab T4 the GPU decode reaches 76-139 GB/s (vs 1-3 GB/s CPU), exact, but the fused GEMV is still slower than raw BF16 (docs/goal/t4-gpu-results.md).
 - Horizon-Jump counts `L` tokens when `Neff` crosses a threshold: "horizon-counted" throughput, not validated tokens.
 - Absolute `tok/s` from one AI Studio log do not reproduce on another machine; parity ratios do.
 
