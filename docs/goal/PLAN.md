@@ -91,7 +91,7 @@ Datasets cached: glue, bounding/ag_news, wikitext, gsm8k, imdb, cifar10, emotion
 | 40 | fp16 vs fp32 source rounding effect (opt-125m is fp16) | DONE (87.3% of elements lose mantissa bits at BF16 rounding; codec 76.39%) |
 | 41 | 1-D norm tensors through the codec | DONE (69.20%, exc 0, Parity=TRUE) |
 | 42 | Largest tensor (Qwen embed, 544 MB) full audit | DONE (136.1M weights, 66.41% of bf16, roundtrip exact; top50.md) |
-| 43 | Fused GEMV on Jeeves output projection | planned |
+| 43 | Fused GEMV on Jeeves output projection | DONE (int8 dequant+dot fused: 1.61-1.93x, median 1.78x, reads 3.55x fewer bytes; gemv-jeeves.md) |
 | 44 | Row-norm heavy-tail analysis of real weights | DONE (unimodal, CV 13%, excess kurtosis 1.04: not heavy-tailed) |
 | 45 | Codec block-size sweep (needs a code change) | DONE (XENO_V7_BLK is redefined unguarded: not configurable as-is; guarded copy: 16384 beats 8192-2048 by 1.6-2.1 pt, 32768 only -0.15 pt on big tensors; N not a multiple crashes; block-exc-budget.md) |
 | 46 | Exception-budget fallback prototype (needs a code change) | DONE (capping all exceptions gains at most 0.115 pt for max abs err 1.0: not worth it; block-exc-budget.md) |
@@ -108,6 +108,6 @@ model loaded twice); no downloads (only the HF cache).
 
 ## Ledger
 
-- [ ] TOP 10: 5 done, 3 in flight, 2 pending
-- [ ] TOP 25: 6 in flight, rest planned
-- [ ] TOP 50: planned
+- [x] TOP 10: 10 done
+- [x] TOP 25: all done (23 blocked on the GGUF CPU path, cited in blocked.md)
+- [x] TOP 50: all statued (DONE or BLOCKED with a reason in blocked.md)
