@@ -18,6 +18,21 @@ gcc -O3 -march=native -ffp-contract=off -fopenmp -Wall -Wextra -Werror -std=c11 
 
 The full test (1M Attn × 524K FFN) takes a few minutes on 2 cores; `--quick` is the CI/ASAN configuration.
 
+### CLI (`tools/xeno_cli.py`)
+
+```
+python tools/xeno_cli.py codec-check    weights.u16 --lib libxeno_codec.dll
+python tools/xeno_cli.py codec-compress weights.u16 out.xeno --lib libxeno_codec.dll
+python tools/xeno_cli.py lmhead W.f32 151936 896 --lib libxeno_lmhead.dll
+python tools/xeno_cli.py --build-help
+```
+
+`codec-check` compresses, decompresses and compares (`memcmp`) a bf16 tensor file, printing the ratio;
+`lmhead` compares the dense and the exact spectral argmax on the real lm_head and prints the rows
+evaluated. On Windows, a DLL built with `-fopenmp` also needs MinGW's `libgomp-1.dll` on the DLL search
+path; without OpenMP the header falls back to a serial build (`XENO_OMP_THREADS() = 1`), which ctypes
+loads with no extra dependency.
+
 ![--quick run, real log lines](docs/readme-demo.gif)
 
 The animated demo replays the real `--quick` output (`docs/make_demo_gif.py` rebuilds it from those log lines).
