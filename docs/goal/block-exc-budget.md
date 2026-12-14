@@ -67,7 +67,7 @@ bloc entier avant l'appel.
 Correctif (dans `core/xeno_cross.h`, clone local) : `nblk = (n_weights + XENO_V7_BLK - 1) / XENO_V7_BLK`,
 deux helpers `xeno_blk_src` (dernier bloc complété par des zéros à l'encodage) et `xeno_blk_dst`
 (seule la partie valide est recopiée au décodage). Comportement inchangé quand N est un multiple.
-Poussé dans `bahira/xeno-2765` (`a0fa23a`).
+Poussé dans `bahira/xeno` (ancien `xeno-2765`, `a0fa23a`).
 
 Test (sonde `probe_fix.c`, deux chemins de codec, 11 formes dont 2 / 576 / 640 / 768 / 896 /
 331 773 non multiples, à BLK = 16384 et 32768) :
