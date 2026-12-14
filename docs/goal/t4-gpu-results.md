@@ -72,6 +72,23 @@ XENO audit of the same weights: raw BF16 6.17 GB -> Top7 5.04 GB (81.71 %), Shan
 floor 4.12 GB (66.69 %). The XENO generation number is not in the outputs (the run stops
 before it), so the VRAM/speed duel is 2 of 3 columns.
 
+## xnt-gpu: the `.xnt` CUDA decoder on the T4 (first GPU run ever)
+
+`xnt-gpu/notebooks/T4_verify.ipynb` executed on Colab (xeno-2765 `50f62b8`, xnt-gpu `af9d247`):
+the `sm_75` kernel builds, the Python mirror matches the CPU codec bit-exactly on all modes
+(v7, v7e, raw, noise), but the CUDA kernel itself **fails** on the first real tensor
+(`layers.17.linear_attn.in_proj_qkv.weight`, 1024 blocks) with `CUDA error: misaligned address`
+(rc 716).
+
+Cause, by reading the kernel: the `.xnt` payload is a byte stream with arbitrary block offsets,
+so the packed headers and the 3-byte exception records were dereferenced at unaligned
+addresses - a 2/4-byte load there faults on CUDA. Fix pushed to `bahira/xnt-gpu` (`9e56e95`):
+parse the header from an aligned shared-memory copy, read exceptions byte-wise. It is
+syntax-checked with g++ stubs but **not GPU-tested yet**; rerun the notebook to confirm.
+
+VERDICT TRUE for the diagnosis (the fault is at the first unaligned struct read, and the
+mirror passes); UNVERIFIABLE for the fix until the T4 run says PASS.
+
 ## What failed in the run
 
 The llama.cpp cell was interrupted and the Qwen4 generation tests then failed with
