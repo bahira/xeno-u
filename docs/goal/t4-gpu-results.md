@@ -82,12 +82,17 @@ the `sm_75` kernel builds, the Python mirror matches the CPU codec bit-exactly o
 
 Cause, by reading the kernel: the `.xnt` payload is a byte stream with arbitrary block offsets,
 so the packed headers and the 3-byte exception records were dereferenced at unaligned
-addresses - a 2/4-byte load there faults on CUDA. Fix pushed to `bahira/xnt-gpu` (`9e56e95`):
-parse the header from an aligned shared-memory copy, read exceptions byte-wise. It is
-syntax-checked with g++ stubs but **not GPU-tested yet**; rerun the notebook to confirm.
+addresses - a 2/4-byte load there faults on CUDA. First fix (`9e56e95`: aligned shared header
+copy, byte-wise exceptions) was syntax-checked but the T4 run at `9e56e95` failed with the same
+`misaligned address` - so there is at least one more source. Second fix (`937aec2`): the
+`sym[v] = tid` fill over `[cum[s], cum[s]+freq)` is memset-like, nvcc vectorizes it into 16-byte
+shared stores, and `cum[s]` is arbitrary -> misaligned shared store. Kept byte-wise with a
+`volatile` pointer.
 
-VERDICT TRUE for the diagnosis (the fault is at the first unaligned struct read, and the
-mirror passes); UNVERIFIABLE for the fix until the T4 run says PASS.
+VERDICT TRUE for the diagnosis class (unaligned multi-byte accesses on a byte-stream payload,
+mirror passing while the kernel faults); UNVERIFIABLE for the fixes until a T4 run says PASS.
+If it fails again, `compute-sanitizer --tool memcheck` on one block will name the exact line:
+`cd /content/xnt-gpu && compute-sanitizer --tool memcheck python tests/verify_decode.py <shard> --lib ./libxnt_decode.so --blocks 1`.
 
 ## What failed in the run
 
