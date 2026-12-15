@@ -112,6 +112,13 @@ première vérification GPU du décodeur `.xnt`. Le débit reste loin des 76 GB/
 (`t4-gpu.md` ci-dessus) : ce chemin décode un bloc par thread-block avec un range coder
 sériel, c'est la parallélisation qui limite, pas la bande passante.
 
+Piste débit appliquée ensuite (`62f19d6`) : la mémoire partagée était le limiteur d'occupation
+(28 KB/bloc -> 2 blocs par SM sur une T4). Le mode 3 emballe maintenant ses 4 flux de range
+decoders en 8 KB qui partagent le buffer avec `nib`, et décode directement depuis cet
+emballage : ~12 KB/bloc -> ~5 blocs/SM, soit 2.5x plus de décodeurs sériels en vol. Les
+maths d'index ont été validées en Python (16384/16384 positions), la syntaxe avec des stubs
+g++, mais **pas encore mesuré sur T4**.
+
 ## What failed in the run
 
 The llama.cpp cell was interrupted and the Qwen4 generation tests then failed with
