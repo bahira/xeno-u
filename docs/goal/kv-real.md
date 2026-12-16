@@ -31,3 +31,7 @@ Limites : une couche, une position, 768 tokens, `use_int4 = 0` (INT8) ; le
 préconditionnement du repo suppose T multiple de 256 (T = 2048 renvoyait une sortie nulle,
 T = 865 n'est pas un cas valide). Pour une décision de routage KV il faudrait l'argmax
 exact, pas l'approximation - mais rien ici ne montre que l'approximation se trompe.
+
+Reproduit sur Linux (GitHub Actions, ubuntu-latest, gcc 13, AVX2) par le workflow
+`decisions` de ce dépôt : build rc 0, argmax 8/14, 6 ex æquo, **0 erreur réelle**, cosinus
+minimal 0.999974 - les mêmes chiffres que sous MinGW.
