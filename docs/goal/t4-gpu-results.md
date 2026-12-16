@@ -119,6 +119,24 @@ emballage : ~12 KB/bloc -> ~5 blocs/SM, soit 2.5x plus de décodeurs sériels en
 maths d'index ont été validées en Python (16384/16384 positions), la syntaxe avec des stubs
 g++, mais **pas encore mesuré sur T4**.
 
+## Tokens/s on the T4: which toggle actually multiplies throughput
+
+Source: `notebooks/xeno_t4_tokens_per_second.ipynb` executed on Colab (Qwen2.5-0.5B/3B,
+greedy, warmup + median of 3).
+
+| configuration | tok/s | reading |
+|---|---:|---|
+| 0.5B SDPA | 36.49 | baseline |
+| 0.5B eager attention | 29.49 | SDPA is 1.24x faster |
+| 0.5B torch.compile | 33.30 | 0.91x - slower than SDPA on this model |
+| 0.5B batch 1 / 4 / 8 | 35.41 / 138.51 / 161.19 | 3.9x and 4.55x total throughput |
+| per-sequence at batch 8 | 20.15 | latency per sequence collapses |
+| 3B fp16 | 23.64 | peak VRAM 7.17 GB |
+
+VERDICT TRUE: batching is the only large multiplier (3.9x at B=4, 4.55x at B=8).
+VERDICT FALSE: torch.compile helps (0.91x). NF4 and speculative decoding have no numbers yet
+(the NF4 cell failed on a missing bitsandbytes; the notebook now installs it and guards the cell).
+
 ## What failed in the run
 
 The llama.cpp cell was interrupted and the Qwen4 generation tests then failed with
