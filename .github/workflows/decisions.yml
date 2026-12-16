@@ -1,0 +1,44 @@
+name: decisions
+
+# Executes notebooks/xeno_t4_decisions.ipynb on a Linux runner, so D8 runs for real
+# (gcc + AVX2) instead of only under MinGW, and D1 re-checks the GGUF header.
+# D10 is a no-op here: no HF_TOKEN secret is configured, by design (it only reads).
+
+on:
+  push:
+    branches: [main]
+    paths: ["notebooks/xeno_t4_decisions.ipynb", ".github/workflows/decisions.yml"]
+  workflow_dispatch:
+
+jobs:
+  decisions:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Install deps (CPU torch)
+        run: |
+          python -m pip install -q --upgrade pip
+          python -m pip install -q torch --index-url https://download.pytorch.org/whl/cpu
+          python -m pip install -q nbconvert numpy requests transformers huggingface_hub
+
+      - name: Run the notebook as a script (all cells, top to bottom)
+        run: |
+          jupyter nbconvert --to script notebooks/xeno_t4_decisions.ipynb --output decisions_nb
+          python decisions_nb.py | tee decisions.log
+
+      - name: The verdict lines must be present
+        run: |
+          grep -q "VERDICT: IQ2 is a RUNTIME target only" decisions.log
+          grep -q "VERDICT: usable - no pick is measurably worse" decisions.log
+          grep -q '"d8_errors": 0' decisions.log
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: decisions-log
+          path: decisions.log
