@@ -17,8 +17,17 @@ OpenMP est stubé : MinGW a `libgomp` mais Python n'a pas le runtime sur son PAT
 | argmax de score identique | 8 / 14 têtes |
 
 VERDICT TRUE sur l'approximation : sur de vraies valeurs, XPv4 retrouve l'attention exacte à
-2.6e-5 près en cosinus. VERDICT FALSE sur l'argmax : 6 têtes sur 14 changent de token le plus
-attendu. Limites : une couche, une position, 768 tokens, `use_int4 = 0` (INT8) ; le
+2.6e-5 près en cosinus.
+
+VERDICT CORRIGÉ sur l'argmax : le diagnostic du 16/12/2026 (`kv_real2.py`, même modèle, même
+couche, mêmes 768 tokens) mesure le déficit exact de chaque choix, `s_max - s[argmax_xpv4]`.
+Les 6 désaccords ont un déficit **nul** : sur ces têtes, 21 à 86 clés partagent exactement le
+score maximal, donc n'importe laquelle est un gagnant valide et la sortie d'attention est
+identique (cosinus 0.999974). Aucune tête ne choisit une clé mesurablement pire. La formulation
+précédente (« 6 têtes changent de token le plus attendu ») était vraie mais alarmiste : elle ne
+distinguait pas une erreur d'un ex æquo.
+
+Limites : une couche, une position, 768 tokens, `use_int4 = 0` (INT8) ; le
 préconditionnement du repo suppose T multiple de 256 (T = 2048 renvoyait une sortie nulle,
 T = 865 n'est pas un cas valide). Pour une décision de routage KV il faudrait l'argmax
-exact, pas l'approximation.
+exact, pas l'approximation - mais rien ici ne montre que l'approximation se trompe.

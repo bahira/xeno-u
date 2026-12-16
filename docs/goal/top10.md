@@ -52,21 +52,35 @@ C'est la seule piste mesurée qui peut dépasser cuBLAS : le décodage va à 135
 le chemin complet perd (0.54x sur 4096², 0.66x/0.48x sur le lm_head réel) à cause de ~0.39 ms de
 surcoût hors-cœur sur 67 MB. À instrumenter sur T4 avec des compteurs (pas des chronos muraux).
 
-## 8. Décider du sort de XPv4 sur vrai KV - BLOQUÉ (décision)
+## 8. XPv4 sur vrai KV : le verdict était trop dur - CORRIGÉ
 
-Sur le vrai cache KV de Qwen (couche 0, 768 tokens) : cos 0.999974, erreur relative 0.73 %, mais
-**argmax 8/14 têtes**. Un codec qui change 6 têtes sur 14 n'est pas utilisable pour l'attention.
-Soit on ajoute un résidu par tête (coût), soit on classe XPv4 comme non déployable. Tant que ce
-n'est pas tranché, ne pas le brancher dans un modèle.
+Le diagnostic du 16/12/2026 montre que les 6 têtes « en désaccord » ont un déficit de score
+**nul** : 21 à 86 clés partagent exactement le score maximal, donc le choix est arbitraire mais
+pas faux (cosinus 0.999974). Aucune tête ne choisit une clé mesurablement pire. Détail dans
+`kv-real.md`. Reste à faire avant de le brancher dans un modèle : refaire la mesure sur d'autres
+couches et d'autres positions (une seule couche, une seule position ici), et décider si
+`use_int4 = 1` (INT4) tient le même verdict.
 
-## 9. Décision Qwen4 IQ2 (a/b/c) - BLOQUÉ (décision)
+## 9. Décision Qwen4 IQ2 (a/b/c) - TRANCHÉE par mesure
 
-Sans réponse, aucun téléchargement lourd de poids XENO. Le notebook du point 2 télécharge le GGUF
-unsloth (23.4 GB) sur la T4 de l'utilisateur, ce qui est une autre décision, déjà prise par lui.
+Mesuré le 16/12/2026 en lisant seulement l'en-tête GGUF du shard 1 par requête HTTP range
+(16 MB au lieu de 11.9 GB) : sur 911 tenseurs, **0.597 % des octets sont F16/BF16**
+(70.78 MB de BF16 + 0.07 MB de F16), le reste étant IQ2_XXS 28.0 %, IQ2_XS 26.2 %,
+IQ2_S 17.4 %, Q4_K 8.4 %, IQ3_XXS 6.9 %, Q6_K 3.6 %, Q5_K 2.9 %, Q8_0 2.7 %, IQ4_NL 2.4 %,
+F32 0.8 %.
 
-## 10. Resynchroniser le dataset HF `ichibanm/xeno-u-proof-ledger` - BLOQUÉ (token)
+Conséquence : le codec XENO n'a rien à compresser dans IQ2 - le sidecar sortirait à ~100 %,
+comme mesuré sur le Q8 (100.04 %). IQ2 est une **cible runtime** (tok/s, VRAM), pas une cible
+XENO. Le test est refait par `notebooks/xeno_t4_decisions.ipynb` (cellule D1), et la règle de
+verdict y était fixée d'avance (< 2 % -> rien à compresser).
 
-`HF_TOKEN` absent de la session, aucun fichier de token. À faire dès qu'un token est fourni.
+## 10. Resynchroniser le dataset HF `ichibanm/xeno-u-proof-ledger` - BLOQUÉ (token), outillé
+
+`HF_TOKEN` absent de la session, aucun fichier de token. `notebooks/xeno_t4_decisions.ipynb`
+(cellule D10) règle le problème de transmission : le token se lit depuis un secret Colab (ou
+`getpass`), ne s'affiche jamais, et la cellule s'arrête à un essai à blanc - identité, liste des
+fichiers distants, taille des fichiers locaux - avant toute écriture. L'upload ne part que si
+`CONFIRM_UPLOAD = True` est mis à la main.
 
 ---
 
