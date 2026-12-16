@@ -29,7 +29,8 @@ jobs:
 
       - name: Run the notebook as a script (all cells, top to bottom)
         run: |
-          jupyter nbconvert --to script notebooks/xeno_t4_decisions.ipynb --output decisions_nb
+          set -o pipefail          # without it, tee hides a python failure
+          jupyter nbconvert --to script notebooks/xeno_t4_decisions.ipynb --output-dir . --output decisions_nb
           python decisions_nb.py | tee decisions.log
 
       - name: The verdict lines must be present
