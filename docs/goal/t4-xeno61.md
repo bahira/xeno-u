@@ -44,12 +44,52 @@ du dense. Le branch-and-bound épargne 98.4 % du travail mais le coût fixe par 
 `'xeno_py.exact_kv'`. Cause : le notebook met `REPO` sur `sys.path`, mais le paquet est en
 réalité à `REPO/xeno_py/xeno_py/` - il faut `sys.path.insert(0, REPO + "/xeno_py")`.
 
+## Second run (17/12/2026, après les correctifs d'import et de clone)
+
+Le clone est rafraîchi (HEAD affiché : `e816a2b`) et `xeno_py` s'importe. Build 4729.5 s.
+
+| mesure | run 1 | run 2 |
+|---|---:|---:|
+| stock CPU pp512 / tg128 | 1221.76 / 6.18 | **391.92 / 7.02** |
+| XENO-BF16 CPU pp512 / tg128 | 1431.77 / 3.29 | **1456.14 / 3.73** |
+| stock GPU pp512 / tg128 | 4744.01 / 151.37 | 4464.35 / 143.47 |
+| XENO-BF16 GPU pp512 / tg128 | 4784.04 / 149.81 | 4154.43 / 141.97 |
+
+La référence CPU varie de **3.1x** entre deux runs du même notebook (1221.76 -> 391.92 tok/s) :
+la machine Colab est trop bruitée pour comparer deux runs entre eux. Ce qui tient : le ratio de
+**décodage** XENO/dense vaut 0.53x dans les deux runs (3.29/6.18 et 3.73/7.02) - c'est le seul
+chiffre stable, et il est négatif. Le gain en prefill, lui, passe de 1.17x à 3.7x selon le run,
+donc il n'est pas chiffrable. Sur GPU, XENO est neutre à -7 % (le hook ne touche pas ce chemin).
+
+### `decode_rows` sur T4 : bit-exact mais 137x plus lent que l'hôte
+
+`model.layers.0.mlp.down_proj.weight` (896, 4864), 8.7 MB -> 6.3 MB (71.93 %) :
+
+| chemin | temps |
+|---|---:|
+| hôte, C (AVX2) | 2.7 ms |
+| T4, `decode_rows` | **372.0 ms** |
+
+Bit-exact : True. C'est cohérent avec les autres mesures GPU du codec XENO (kernel correct,
+débit dominé par les lancements) : 0.0073x du CPU, donc ce chemin n'a aucune valeur pratique
+aujourd'hui.
+
+### KV exact : TypeError dans le harnais, pas dans la bibliothèque
+
+`grab.<locals>.h() missing 1 required positional argument: 'out'` : le hook était déclaré
+`h(mod, args, kwargs, out)` alors que `register_forward_hook` appelle `(module, args, output)`
+- le `kwargs` n'arrive que si on passe `with_kwargs=True`. Corrigé dans le notebook (le hook
+RoPE voisin, lui, était correct). Rien à voir avec `XenoExactKVHead`.
+
 ## Verdicts
 
-- Gate (a), streaming `.xnt` sans perte : **PASS**, chiffré.
+- Gate (a), streaming `.xnt` sans perte : **PASS**, chiffré (96 puis 98 MiB/s).
 - Gate (b), LM-head exact GPU : **PASS pour la correction** (argmax identique), **FALSE pour le
   bénéfice** (0.245x du dense).
-- Gate (b), KV exact sur vrai KV : **UNVERIFIABLE** dans ce run (mauvais import).
+- Gate (b), decode GPU bit-exact : **PASS pour la correction**, **FALSE pour le débit**
+  (0.0073x du C hôte).
+- Gate (b), KV exact sur vrai KV : **UNVERIFIABLE** - deux runs, deux bugs de harnais (mauvais
+  import, puis mauvaise signature de hook), tous deux corrigés.
 - Hook XENO dans llama.cpp : vraie compression (72.54 %) et vrai gain en prefill (1.17x),
   **perte en décodage** (0.53x) sur CPU ; **neutre** sur GPU (1.01x/0.99x).
 - XPv4 CUDA dans llama.cpp : **crash** (segfault) - et l'intégration `xeno_xpv4_cuda.cu` n'existe
